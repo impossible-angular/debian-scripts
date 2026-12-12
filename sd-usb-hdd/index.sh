@@ -8,7 +8,7 @@ show_menu() {
     echoE "    0) MAIN MENU"
     echoE "------------------------------------------------------------"
     echoE "    1) Mount USB to fstab"
-    echoE "    2) "
+    echoE "    2) Build & Install mergerfs"
     echoE "    3) "
     echoE "    4) "
     echoE "------------------------------------------------------------"
@@ -28,6 +28,7 @@ while true; do
     case $choice in
         0) break;;
         1) ./dev-fstab.sh; finished ;;
+        2) ./mergerfs.sh; finished ;;
         9) less "${LOG_FILE}" ;;
         *) echo "Invalid option. Press Enter to try again."; read ;;
     esac

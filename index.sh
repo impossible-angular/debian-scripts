@@ -26,7 +26,7 @@ echoR() {
 }
 export -f echoR
 
-LOG_FILE="$(pwd)/install_log.txt"
+LOG_FILE="$(pwd)/log.txt"
 export LOG_FILE
 
 clear
