@@ -3,34 +3,6 @@
 set -euo pipefail
 clear
 
-resolve_docker_image() {
-  if [[ ! -r /etc/os-release ]]; then
-    echo "Cannot read /etc/os-release; defaulting to debian:trixie" >&2
-    DOCKER_IMAGE="debian:trixie"
-    return 0
-  fi
-
-  # shellcheck disable=SC1091
-  . /etc/os-release
-
-  local distro_id="${ID:-debian}"
-  local codename="${VERSION_CODENAME:-}"
-
-  case "$distro_id" in
-    debian)
-      # Map testing/sid codenames if needed, otherwise use VERSION_CODENAME
-      DOCKER_IMAGE="debian:${codename:-trixie}"
-      ;;
-    ubuntu)
-      DOCKER_IMAGE="ubuntu:${codename:-noble}"
-      ;;
-    *)
-      echo "Unsupported distro ID '$distro_id'; falling back to debian:trixie" >&2
-      DOCKER_IMAGE="debian:trixie"
-      ;;
-  esac
-}
-
 MERGERFS_TMP="/tmp/mergerfs"
 rm -rf "${MERGERFS_TMP:?}"
 

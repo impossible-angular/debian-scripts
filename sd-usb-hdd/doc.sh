@@ -70,10 +70,10 @@ mergerfs -o defaults,allow_other,use_ino,minfreespace=50G \
 
 # mergerfs pool:
 #   allow_other (allow non-root access to containers)
-#   use_ino (computes virtual file IDs (inodes) to avoid collisions across drives that could have same IDs,
+#   by default (computes virtual file IDs (inodes) to avoid collisions across drives that could have same IDs,
 #             so rsync and Jellyfin track files properly)
 #   nofail (do not block boot if a drive is missing)
 # policy:
 #   category.create=ff (write to first eligible drive)
 #   minfreespace=50G (skip drives below 50G free for new writes)
-/media/HDD-8T-A:/media/HDD-8T-B  /srv/jellyfin/media  fuse.mergerfs  defaults,allow_other,use_ino,nofail,category.create=f,minfreespace=50G  0  0
+/media/HDD-8T-A:/media/HDD-8T-B  /srv/jellyfin/media  fuse.mergerfs  defaults,allow_other,nofail,category.create=ff,minfreespace=50G  0  0

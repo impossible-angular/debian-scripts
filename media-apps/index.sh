@@ -11,6 +11,7 @@ show_menu() {
     echoE "    2) Gimp"
     echoE "    3) Telegram"
     echoE "    4) Jellyfin"
+    echoE "    5) Deluge"
     echoE "------------------------------------------------------------"
     echoE "    9) Show Log..."
     echoE "------------------------------------------------------------"
@@ -18,12 +19,12 @@ show_menu() {
 
 installed() {
     echoB "========================= Installation finished ============================="
-    read -p "Press [Enter] to return to the menu..."
+    read -r -p "Press [Enter] to return to the menu..."
 }
 
 while true; do
     show_menu
-    read -p "Enter choice [0-9]: " choice
+    read -r -p "Enter choice [0-9]: " choice
 
     case $choice in
         0) break;;
@@ -31,7 +32,8 @@ while true; do
         2) ./gimp.sh; installed ;;
         3) ./telegram.sh; installed ;;
         4) ./jellyfin.sh; installed ;;
-        9) less $LOG_FILE ;;
-        *) echo "Invalid option. Press Enter to try again."; read ;;
+        5) ./deluge.sh; installed ;;
+        9) less "${LOG_FILE}" ;;
+        *) echo "Invalid option. Press Enter to try again."; read -r;;
     esac
 done

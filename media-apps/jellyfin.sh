@@ -2,10 +2,9 @@
 set -euo pipefail
 
 echoG "====================================== Jellyfin ===================================="
-echoE "I will create 'jellyfin' user and create jellyfin dir with docker script in it."
+echoE "It will create 'jellyfin' user and create jellyfin dir with docker script in it."
 
-echoB "Install? - [y/n]: "
-read -r YES_NO
+echoB "Install?"; read -r -p '[y/n]: ' YES_NO
 if [ ! "${YES_NO^^}" = 'Y' ]; then
   echoR "Installation canceled!"
   exit 0
@@ -20,7 +19,7 @@ JELLYFIN_GID="$(id -g jellyfin)"
 
 #  create dirs if not exist
 echoB "Enter path for [jellyfin] dir. For [/srv/jellyfin] enter: [/srv] : "
-read -r JELLYFIN_ROOT_DIR
+read -r -p 'Path: ' JELLYFIN_ROOT_DIR
 JELLYFIN_DIR="${JELLYFIN_ROOT_DIR}/jellyfin"
 
 echoG "Create ${JELLYFIN_DIR}/config, ${JELLYFIN_DIR}/cache, ${JELLYFIN_DIR}/media"

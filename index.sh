@@ -1,33 +1,6 @@
 #!/bin/bash
 
-# Define Colors
-export RED='\033[1;31m'
-export GREEN='\033[1;32m'
-export CYAN='\033[1;36m'
-export NC='\033[0m' # No Color (Reset)
-
-echoE() {
-  echo -e "${1}"
-}
-export -f echoE
-
-echoG() {
-  echo -e "${GREEN}${1}${NC}"
-}
-export -f echoG
-
-echoB() {
-  echo -e "${CYAN}${1}${NC}"
-}
-export -f echoB
-
-echoR() {
-  echo -e "${RED}${1}${NC}"
-}
-export -f echoR
-
-LOG_FILE="$(pwd)/log.txt"
-export LOG_FILE
+source "./helper-files/common.sh"
 
 clear
 # Check if the script is actually running as root
