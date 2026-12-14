@@ -43,7 +43,7 @@ echoG "Install?"
 read -r -p "[y/n]: " YES_NO
 if [ ! "${YES_NO^^}" = 'Y' ]; then
   echoR "Installation canceled!"
-  exit 0
+  exit 1
 fi
 
 dpkg -i ./build/pkgs/mergerfs_*.deb

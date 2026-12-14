@@ -1,39 +1,35 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set ${BASH_FLAGS}
 
 echoG "====================================== Deluge ============================================"
-echoE "It will create 'deluge' user and 'deluge' dir with docker script in it."
+echoE "It will create the 'deluge' user and the Deluge directories, including the Docker script."
 
 # continue install or cancel
 installYesNo
 
 # create user if not exist
-read -r DELUGE_UID DELUGE_GID < <(createSystemUser "deluge")
+createSystemUser "deluge"
+echoG "USER_UID: ${USER_UID}; USER_GID: ${USER_GID}"
 
 #  enter base dir and get app full path
-if ! DELUGE_DIR="$(enterBaseDirGetAppPathB "/srv" "deluge")"; then
-  printf 'Failed to resolve Deluge directory\n' >&2
-  exit 1
-fi
-DELUGE_CONFIG_DIR="${DELUGE_DIR}/config"
-DELUGE_DOWNLOADS_DIR="${DELUGE_DIR}/downloads"
+enterBaseDirGetAppPathB "/srv" "deluge"
+DELUGE_CONFIG_DIR="${APP_BASE_DIR}/config"
+DELUGE_DOWNLOADS_DIR="${APP_BASE_DIR}/downloads"
 
 # creates config and downloads and set owner
-createDirsAndAccess "${DELUGE_UID}:${DELUGE_GID}" "${DELUGE_CONFIG_DIR}, ${DELUGE_DOWNLOADS_DIR}"
+createDirsAndAccess "${USER_UID}:${USER_GID}" "${APP_BASE_DIR}, ${DELUGE_CONFIG_DIR}, ${DELUGE_DOWNLOADS_DIR}"
 
 # create docker .yml file
-echoG "Creating docker .yml file..."
 DELUGE_YML="deluge.yml"
-echoG "Create ${DELUGE_DIR}/${DELUGE_YML}"
-cat <<DLG > "${DELUGE_DIR}/${DELUGE_YML}"
+cat <<DLG > "${APP_BASE_DIR}/${DELUGE_YML}"
 services:
   deluge:
     image: lscr.io/linuxserver/deluge:latest
     container_name: deluge
     restart: unless-stopped
     environment:
-      - PUID=${DELUGE_UID}
-      - PGID=${DELUGE_GID}
+      - PUID=${USER_UID}
+      - PGID=${USER_GID}
       - TZ=Etc/UTC
       - DELUGE_LOGLEVEL=error #optional
     volumes:
@@ -47,11 +43,11 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 DLG
+echoG "Created ${APP_BASE_DIR}/${DELUGE_YML}"
 
 # create docker start .sh file
-DELUGE_START_SCRIPT="${DELUGE_DIR}/deluge-start.sh"
-echoG "Creating ${DELUGE_START_SCRIPT} ..."
-cat <<DLGSH > "${DELUGE_START_SCRIPT}"
+DELUGE_START_SCRIPT="deluge-start.sh"
+cat <<DLGSH > "${APP_BASE_DIR}/${DELUGE_START_SCRIPT}"
 #!/usr/bin/env bash
 set -euox pipefail
 
@@ -60,9 +56,10 @@ set -euox pipefail
 # up
 docker compose -p deluge -f ${DELUGE_YML} up -d
 DLGSH
+echoG "Created ${APP_BASE_DIR}/${DELUGE_START_SCRIPT}"
 
-chmod +x "${DELUGE_START_SCRIPT}"
+chmod +x "${APP_BASE_DIR}/${DELUGE_START_SCRIPT}"
 
-echoE "Go to ${DELUGE_DIR} and run ${DELUGE_START_SCRIPT}"
+echoE "Go to ${APP_BASE_DIR} and run ${DELUGE_START_SCRIPT}"
 
-echoG "=========================== Deluge docker script and dirs ready ========================="
+echoG "==================== Deluge Docker setup script and directories are ready. ==============="

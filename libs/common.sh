@@ -28,8 +28,8 @@ LOG_FILE="$(pwd)/log.txt"
 export LOG_FILE
 
 
-# use: JELLYFIN_DIR="$(getFullPathB "/srv" "jellyfin")"
-# return {input dir}/jellyfin
+# use: enterBaseDirGetAppPathB "/srv" "jellyfin"
+# return: APP_BASE_DIR={input dir}/jellyfin
 enterBaseDirGetAppPathB() {
   local DEFAULT_DIR="${1:-/}"
   # remove lead and back slash
@@ -38,20 +38,18 @@ enterBaseDirGetAppPathB() {
   APP_DIR="${APP_DIR%/}"   # remove trailing slash
   # check parameters
   if [ -z "$APP_DIR" ]; then
-      printf 'App dir should be specified\n' >&2
-      return 1
+      echoR 'App dir should be specified'
+      exit 1
   fi
 
   local INPUT_BASE_DIR=""
   local BASE_DIR=""
-  local FULL_DIR=""
 
   # Print colored PROMPT to stderr/tty so stdout stays clean if captured with $(...)
   printf '%b%s%b' "${CYAN}" "Enter base dir where ${APP_DIR} dir will be created (default: ${DEFAULT_DIR}): " "${NC}" >&2
   read -r INPUT_BASE_DIR || true
   BASE_DIR="${INPUT_BASE_DIR:-${DEFAULT_DIR}}"
-  FULL_DIR="${BASE_DIR%/}/${APP_DIR}"
-  printf '%s\n' "${FULL_DIR}"
+  APP_BASE_DIR="${BASE_DIR%/}/${APP_DIR}"
 }
 export -f enterBaseDirGetAppPathB
 
@@ -62,7 +60,7 @@ installYesNo() {
   read -r YES_NO || true
   if [ ! "${YES_NO^^}" = 'Y' ]; then
     echoR "Installation canceled!"
-    exit 0
+    exit 1
   fi
 }
 export -f installYesNo
@@ -102,18 +100,20 @@ export -f getDockerImageNameAsHost
 
 
 # create user if not exist
-# read -r MYSQL_UID MYSQL_GID < <(createSystemUser "mysql")
+# use: createSystemUser "mysql"
+# return USER_UID, USER_GID
 createSystemUser() {
   local USER="$1"
-  local SYS_UID SYS_GID
 
   if ! id "${USER}" >/dev/null 2>&1; then
     useradd --system --no-create-home --shell /usr/sbin/nologin "${USER}"
+    echoG "Created used ${USER}"
+  else
+    echoG "User [${USER}] already exist"
   fi
 
-  SYS_UID="$(id -u "${USER}")"
-  SYS_GID="$(id -g "${USER}")"
-  printf '%s %s\n' "${SYS_UID}" "${SYS_GID}"
+  USER_UID="$(id -u "${USER}")"
+  USER_GID="$(id -g "${USER}")"
 }
 export -f createSystemUser
 
@@ -124,12 +124,12 @@ createDirsAndAccess() {
 
   if [[ -z "${PARAM_OWNER}" ]]; then
     echoR "Owner (UID:GID) is required!"
-    exit 0
+    exit 1
   fi
 
   if [[ -z "${PARAM_DIRS}" ]]; then
     echoR "At least one directory is required!"
-    exit 0
+    exit 1
   fi
 
   # Split comma-separated list into an array and trim whitespace
@@ -145,10 +145,11 @@ createDirsAndAccess() {
 
     [[ -z "${TRIMMED_DIR}" ]] && continue
 
-    echoG "Creating ${TRIMMED_DIR} dir and set ${PARAM_OWNER} ownership"
+    echoG "Creating ${TRIMMED_DIR} and setting ownership to ${PARAM_OWNER}"
     mkdir -p "${TRIMMED_DIR}"
     chown -R "${PARAM_OWNER}" "$TRIMMED_DIR"
     chmod -R u+rwX,g+rX,o-rwx "$TRIMMED_DIR"
+    echoE "Done"
   done
 }
 export -f createDirsAndAccess

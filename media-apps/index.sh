@@ -18,7 +18,6 @@ show_menu() {
 }
 
 installed() {
-    echoB "========================= Installation finished ============================="
     read -r -p "Press [Enter] to return to the menu..."
 }
 

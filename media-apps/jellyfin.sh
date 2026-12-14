@@ -1,73 +1,62 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set ${BASH_FLAGS}
 
-echoG "====================================== Jellyfin ===================================="
-echoE "It will create 'jellyfin' user and create jellyfin dir with docker script in it."
+echoG "====================================== Jellyfin =========================================="
+echoE "It will create the 'jellyfin' user and the Jellyfin directories, including the Docker script."
 
-echoB "Install?"; read -r -p '[y/n]: ' YES_NO
-if [ ! "${YES_NO^^}" = 'Y' ]; then
-  echoR "Installation canceled!"
-  exit 0
-fi
+# continue install or cancel
+installYesNo
 
 # create user if not exist
-if ! id jellyfin >/dev/null 2>&1; then
-  useradd --system --no-create-home --shell /usr/sbin/nologin jellyfin
-fi
-JELLYFIN_UID="$(id -u jellyfin)"
-JELLYFIN_GID="$(id -g jellyfin)"
+createSystemUser "jellyfin"
+echoG "USER_UID: ${USER_UID}; USER_GID: ${USER_GID}"
 
-#  create dirs if not exist
-echoB "Enter path for [jellyfin] dir. For [/srv/jellyfin] enter: [/srv] : "
-read -r -p 'Path: ' JELLYFIN_ROOT_DIR
-JELLYFIN_DIR="${JELLYFIN_ROOT_DIR}/jellyfin"
+#  enter base dir and get app full path
+enterBaseDirGetAppPathB "/srv" "jellyfin"
+JELLYFIN_CONFIG_DIR="${APP_BASE_DIR}/config"
+JELLYFIN_CACHE_DIR="${APP_BASE_DIR}/cache"
+JELLYFIN_MEDIA_DIR="${APP_BASE_DIR}/media"
 
-echoG "Create ${JELLYFIN_DIR}/config, ${JELLYFIN_DIR}/cache, ${JELLYFIN_DIR}/media"
-mkdir -p "${JELLYFIN_DIR}/config"
-mkdir -p "${JELLYFIN_DIR}/cache"
-mkdir -p "${JELLYFIN_DIR}/media"
-
-chown -R "${JELLYFIN_UID}:${JELLYFIN_GID}" \
-  "${JELLYFIN_DIR}/config" \
-  "${JELLYFIN_DIR}/cache" \
-  "${JELLYFIN_DIR}/media"
-chmod -R u+rwX,g+rX,o-rwx \
-  "${JELLYFIN_DIR}/config" \
-  "${JELLYFIN_DIR}/cache" \
-  "${JELLYFIN_DIR}/media"
+# creates config and downloads and set owner
+createDirsAndAccess "${USER_UID}:${USER_GID}" "${APP_BASE_DIR}, ${JELLYFIN_CONFIG_DIR}, ${JELLYFIN_CACHE_DIR}, ${JELLYFIN_MEDIA_DIR}"
 
 # create docker .yml file
-echoG "Create ${JELLYFIN_DIR}/jellyfin.yml"
-cat <<JLF > "${JELLYFIN_DIR}/jellyfin.yml"
+JELLYFIN_YML="jellyfin.yml"
+cat <<JLF > "${APP_BASE_DIR}/${JELLYFIN_YML}"
 services:
   jellyfin:
     image: "jellyfin/jellyfin"
     container_name: "jellyfin"
     restart: "unless-stopped"
-    user: "${JELLYFIN_UID}:${JELLYFIN_GID}"
+    user: "${USER_UID}:${USER_GID}"
     ports:
       - "8096:8096/tcp"
       - "7359:7359/udp"
     volumes:
-      - "${JELLYFIN_DIR}/config:/config"
-      - "${JELLYFIN_DIR}/cache:/cache"
-      - "${JELLYFIN_DIR}/media:/media"
+      - "${JELLYFIN_CONFIG_DIR}:/config"
+      - "${JELLYFIN_CACHE_DIR}:/cache"
+      - "${JELLYFIN_MEDIA_DIR}:/media"
     extra_hosts:
       - "host.docker.internal:host-gateway"
 JLF
+echoG "Created ${APP_BASE_DIR}/${JELLYFIN_YML}"
+
 
 # create docker start .sh file
-echoG "Create ${JELLYFIN_DIR}/jellyfin-start.sh"
-cat <<JLFSH > "${JELLYFIN_DIR}/jellyfin-start.sh"
+JELLYFIN_START_SCRIPT="jellyfin-start.sh"
+cat <<JLFSH > "${APP_BASE_DIR}/${JELLYFIN_START_SCRIPT}"
 #!/usr/bin/env bash
 set -euox pipefail
 
 # down
-#docker compose -p jellyfin -f jellyfin.yml down
+#docker compose -p jellyfin -f ${JELLYFIN_YML} down
 # up
-docker compose -p jellyfin -f jellyfin.yml up -d
+docker compose -p jellyfin -f ${JELLYFIN_YML} up -d
 JLFSH
+echoG "Created ${APP_BASE_DIR}/${JELLYFIN_START_SCRIPT}"
 
-chmod +x "${JELLYFIN_DIR}/jellyfin-start.sh"
+chmod +x "${APP_BASE_DIR}/${JELLYFIN_START_SCRIPT}"
 
-echoG "Go to ${JELLYFIN_DIR} and run ./jellyfin-start.sh"
+echoE "Go to ${APP_BASE_DIR} and run ${JELLYFIN_START_SCRIPT}"
+
+echoG "================== Jellyfin Docker setup script and directories are ready. ==============="

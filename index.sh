@@ -1,8 +1,11 @@
 #!/bin/bash
-
-source "./helper-files/common.sh"
-
+BASH_FLAGS="-euo pipefail"
+export BASH_FLAGS
+set ${BASH_FLAGS}
 clear
+
+source "./libs/common.sh"
+
 # Check if the script is actually running as root
 if [ "$EUID" -ne 0 ]; then
   echo -e "${RED}Error: Please run this script with 'su -' or 'sudo'.${NC}"
@@ -44,6 +47,7 @@ show_menu() {
     echoE "  2) Dev Apps"
     echoE "  3) Media Apps"
     echoE "  4) SD, USB, HDD Tolls"
+    echoE "  9) Set '-o xtrace' to debug scripts"
     echoE "------------------------------------------------------------"
     echoE "  0) or Ctrl+C Exit"
     echoE "------------------------------------------------------------"
@@ -76,6 +80,13 @@ while true; do
         4)
             cd sd-usb-hdd && ./index.sh
             cd ..
+            ;;
+        9)
+            BASH_FLAGS="-euxo pipefail" #-x turn on xtrace
+            echoB "------------------------------------------------------------"
+            echoG " xtrace activated for all scripts. Press Enter to continue. "
+            echoB "------------------------------------------------------------"
+            read -r
             ;;
         0)
            finish
