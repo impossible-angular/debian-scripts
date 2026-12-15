@@ -41,3 +41,24 @@ while true; do
         *) echo "Invalid option. Press Enter to try again."; read ;;
     esac
 done
+
+menu1=["1", "Install apps", "cd myapp ./index.sh"]
+
+show_menu() {
+    clear
+    echoE "============================================================"
+    echoE "------------------------------------------------------------"
+    echoE "    2) Install app"
+    echoE "------------------------------------------------------------"
+}
+
+while true; do
+    show_menu
+    read -p "Enter choice [0-9]: " choice
+
+    case $choice in
+        0) break;;
+        1) cd myapp ./index.sh ;;
+        *) echo "Invalid option. Press Enter to try again."; read ;;
+    esac
+done

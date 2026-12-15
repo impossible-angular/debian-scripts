@@ -21,7 +21,7 @@ EXEC_PATH="/usr/bin/google-chrome-stable"
 DATA_DIR="${TARGET_HOME}/.config/google-chrome-dev"
 CACHE_DIR="${TARGET_HOME}/.cache/google-chrome-dev"
 ICON_FILE="google-chrome-dev.png"
-ICON_HELPER_FILE="${HELPER_FILES}/$ICON"
+ICON_HELPER_FILE="${HELPER_FILES_DIR}/$ICON"
 StartupWMClass="chrome-dev"
 # Define where the .desktop file will be saved
 DESKTOP_FILE="${INSTALL_DIR}/applications/google-chrome-dev.desktop"

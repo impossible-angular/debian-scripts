@@ -9,7 +9,7 @@ apt update;
 apt install -y git;
 git clone https://github.com/impossible-angular/debian-scripts.git;
 cd ./debian-scripts;
-chmod +x ./index.sh 
+find . -type f -name '*.sh' -exec chmod 744 {} +
 ./index.sh;
 ```
 

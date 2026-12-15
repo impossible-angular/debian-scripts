@@ -4,12 +4,15 @@ set -euo pipefail
 # File managers: Double Commander
 echoG "========================== Double Commander =================================="
 
+# Ask for the target (desktop) user
+getTargetDesktopUser
+
 apt-get install -y -qq doublecmd-qt 2>&1 | tee -a "${LOG_FILE}"
 
 # create config file befor first run. double commander will add other default settings to this file
 DOUBLECMD_CFG_DIR="${CONFIG_DIR}/doublecmd"
 DOUBLECMD_CFG_FILE="${DOUBLECMD_CFG_DIR}/doublecmd.xml"
-DOUBLECMD_MY_CFG_FILE="${HELPER_FILES}/doublecmd.xml"
+DOUBLECMD_MY_CFG_FILE="${HELPER_FILES_DIR}/doublecmd.xml"
 
 mkdir "${DOUBLECMD_CFG_DIR}"
 cp "${DOUBLECMD_MY_CFG_FILE}" "${DOUBLECMD_CFG_FILE}"

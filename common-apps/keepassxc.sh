@@ -10,7 +10,7 @@ apt-get install -y -qq rclone 2>&1 | tee -a "${LOG_FILE}"
 KEEPASSXC_DIR="${INSTALL_DIR}/keepassxc"
 DESKTOP_FILE="${INSTALL_DIR}/applications/keepassxc-sync.desktop"
 KEEPASSXC_EXEC_SCRIPT="${KEEPASSXC_DIR}/keepassxc-sync.sh"
-KEEPASSXC_HELPER_SCRIPT="${HELPER_FILES}/keepassxc-sync.sh"
+KEEPASSXC_HELPER_SCRIPT="${HELPER_FILES_DIR}/keepassxc-sync.sh"
 
 mkdir "${KEEPASSXC_DIR}"
 chown ${TARGET_USER}:${TARGET_USER} "${KEEPASSXC_DIR}"

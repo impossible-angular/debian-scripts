@@ -1,26 +1,36 @@
-# Define Colors
-export RED='\033[1;31m'
-export GREEN='\033[1;32m'
-export CYAN='\033[1;36m'
-export NC='\033[0m' # No Color (Reset)
+exportGlobalVars() {
+  # Define Colors
+  RED='\033[1;31m'
+  GREEN='\033[1;32m'
+  CYAN='\033[1;36m'
+  NC='\033[0m' # No Color (Reset)
+  export RED GREEN CYAN NC
+  # Paths
+  HELPER_FILES_DIR="$(pwd)/helper-files"
+  export HELPER_FILES_DIR
+  # Flags
+  BASH_FLAGS="-euo pipefail"
+  export BASH_FLAGS
+}
+export -f setGlobalVars
 
 echoE() {
-  echo -e "${1}"
+  echo -e "${1:-}"
 }
 export -f echoE
 
 echoG() {
-  echo -e "${GREEN}${1}${NC}"
+  echo -e "${GREEN}${1:-}${NC}"
 }
 export -f echoG
 
 echoB() {
-  echo -e "${CYAN}${1}${NC}"
+  echo -e "${CYAN}${1:-}${NC}"
 }
 export -f echoB
 
 echoR() {
-  echo -e "${RED}${1}${NC}"
+  echo -e "${RED}${1:-}${NC}"
 }
 export -f echoR
 
@@ -101,7 +111,7 @@ export -f getDockerImageNameAsHost
 
 # create user if not exist
 # use: createSystemUser "mysql"
-# return USER_UID, USER_GID
+# export USER_UID, USER_GID
 createSystemUser() {
   local USER="$1"
 
@@ -114,6 +124,7 @@ createSystemUser() {
 
   USER_UID="$(id -u "${USER}")"
   USER_GID="$(id -g "${USER}")"
+  export USER_UID USER_GID
 }
 export -f createSystemUser
 
@@ -153,3 +164,44 @@ createDirsAndAccess() {
   done
 }
 export -f createDirsAndAccess
+
+# Check if the script is running under root
+checkRootAccess() {
+  if [ "$EUID" -ne 0 ]; then
+    echoR "Please run this script with 'su -' or 'sudo'."
+    exit 1
+  fi
+}
+export -f checkRootAccess
+
+# Ask for the target (desktop) user (that will use all installed apps)
+getTargetDesktopUser() {
+  if [[ -z "${TARGET_USER:-}" ]]; then
+    echoG " =========================================================================================="
+    echoG " Most apps will be installed and configured to run under your non-root (work) user account."
+    read -r -p "  Enter the desktop username: " TARGET_USER
+  fi
+  if [[ -z "${TARGET_USER}" ]]; then
+      echoR "Error: Target desktop username cannot be empty."
+      return 1
+  fi
+
+  TARGET_HOME_DIR="$(getent passwd "${TARGET_USER}" | cut -d: -f6 || true)"
+  if [[ -z "${TARGET_HOME_DIR}" || ! -d "${TARGET_HOME_DIR}" ]]; then
+      echoR "Error: Home directory not found for user '${TARGET_USER}'."
+      return 1
+  fi
+
+  TARGET_INSTALL_DIR="${TARGET_HOME_DIR}/.local/share"
+  TARGET_CONFIG_DIR="${TARGET_HOME_DIR}/.config"
+  export TARGET_USER TARGET_HOME_DIR TARGET_INSTALL_DIR TARGET_CONFIG_DIR
+}
+export -f getTargetDesktopUser
+
+activateXTrace() {
+  BASH_FLAGS="-euxo pipefail" #-x turn on xtrace
+  echoB "------------------------------------------------------------"
+  echoG " xtrace activated for all scripts. Press Enter to continue. "
+  echoB "------------------------------------------------------------"
+}
+export -f activateXTrace
