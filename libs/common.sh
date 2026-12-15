@@ -12,7 +12,7 @@ exportGlobalVars() {
   BASH_FLAGS="-euo pipefail"
   export BASH_FLAGS
 }
-export -f setGlobalVars
+export -f exportGlobalVars
 
 echoE() {
   echo -e "${1:-}"
@@ -205,3 +205,18 @@ activateXTrace() {
   echoB "------------------------------------------------------------"
 }
 export -f activateXTrace
+
+yesNo() {
+  local promptText="${1:-Continue}"
+  local yesNoReply=""
+
+  printf '%b%s%b' "${CYAN:-}" "$promptText} [Y/n]: " "${NC:-}" >&2
+  read -r yesNoReply || true
+  case "${yesNoReply,,}" in
+      "y"|"yes")
+        return 0 ;;
+      *)
+        return 1 ;;
+  esac
+}
+export -f yesNo

@@ -17,7 +17,6 @@ showMenu() {
   echoE "                 ${caption}"
   [[ -n "${TARGET_USER:-}" ]] && echoE "     ${GREEN} Target User ${RED}${TARGET_USER}${GREEN} found at ${RED}${TARGET_HOME_DIR}${NC}"
   echoE "============================================================"
-  echoE "------------------------------------------------------------"
   for entry in "${itemsRef[@]}"; do
     IFS='|' read -r key label cmd <<< "$entry"
     echoE "    ${key}) ${label}"
