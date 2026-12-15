@@ -15,9 +15,10 @@ echoG "USER_UID: ${USER_UID}; USER_GID: ${USER_GID}"
 enterBaseDirGetAppPathB "/srv" "deluge"
 DELUGE_CONFIG_DIR="${APP_BASE_DIR}/config"
 DELUGE_DOWNLOADS_DIR="${APP_BASE_DIR}/downloads"
+DELUGE_COMPLETED_DIR="${APP_BASE_DIR}/completed"
 
 # creates config and downloads and set owner
-createDirsAndAccess "${USER_UID}:${USER_GID}" "${APP_BASE_DIR}, ${DELUGE_CONFIG_DIR}, ${DELUGE_DOWNLOADS_DIR}"
+createDirsAndAccess "${USER_UID}:${USER_GID}" "${APP_BASE_DIR}, ${DELUGE_CONFIG_DIR}, ${DELUGE_DOWNLOADS_DIR}, ${DELUGE_COMPLETED_DIR}"
 
 # create docker .yml file
 DELUGE_YML="deluge.yml"
@@ -35,6 +36,7 @@ services:
     volumes:
       - ${DELUGE_CONFIG_DIR}:/config
       - ${DELUGE_DOWNLOADS_DIR}:/downloads
+      - ${DELUGE_COMPLETED_DIR}:/completed
     ports:
       - 8112:8112
       - 6881:6881
