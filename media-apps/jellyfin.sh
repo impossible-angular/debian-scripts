@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set ${BASH_FLAGS}
+applyBashFlags
 
 echoG "====================================== Jellyfin =========================================="
 echoE "It will create the 'jellyfin' user and the Jellyfin directories, including the Docker script."
@@ -58,5 +58,6 @@ echoG "Created ${APP_BASE_DIR}/${JELLYFIN_START_SCRIPT}"
 chmod +x "${APP_BASE_DIR}/${JELLYFIN_START_SCRIPT}"
 
 echoE "Go to ${APP_BASE_DIR} and run ${JELLYFIN_START_SCRIPT}"
+echoB "After docker start go to [http://server_name_or_ip:8096] follow instruction"
 
 echoG "================== Jellyfin Docker setup script and directories are ready. ==============="

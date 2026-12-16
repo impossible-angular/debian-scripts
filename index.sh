@@ -1,5 +1,5 @@
 #!/bin/bash
-set -euo pipefail
+set -e -u -o pipefail
 clear
 
 source "./libs/common.sh"
@@ -17,8 +17,10 @@ MAIN_MENU_ITEMS=(
   "2|Dev Apps|cd dev-apps && ./index.sh"
   "3|Media Apps|cd media-apps && ./index.sh"
   "4|SD, USB, HDD Tools|cd sd-usb-hdd && ./index.sh"
-  "9|Set '-o xtrace' to debug scripts|activateXTrace"
+  "9|Set '-o xtrace' to debug scripts|activateXTraceBashFlags"
   "0|Exit|exitScript"
 )
 
 menu MAIN_MENU_ITEMS "DEBIAN SETUP SCRIPTS"
+
+

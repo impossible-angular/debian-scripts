@@ -2,7 +2,7 @@
 
 # shellcheck disable=SC2034
 MEDIA_MENU_ITEMS=(
-  "0|MAIN MENU|cd ../ && ./index.sh"
+  "0|Back to MAIN MENU|cd ../ && ./index.sh"
   "1|Gimp|./gimp.sh"
   "2|Telegram|./telegram.sh"
   "3|Jellyfin|./jellyfin.sh"

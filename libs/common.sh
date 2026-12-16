@@ -7,7 +7,8 @@ exportGlobalVars() {
   export RED GREEN CYAN NC
   # Paths
   HELPER_FILES_DIR="$(pwd)/helper-files"
-  export HELPER_FILES_DIR
+  LOG_FILE="$(pwd)/log.txt"
+  export HELPER_FILES_DIR LOG_FILE
   # Flags
   BASH_FLAGS="-euo pipefail"
   export BASH_FLAGS
@@ -33,10 +34,6 @@ echoR() {
   echo -e "${RED}${1:-}${NC}"
 }
 export -f echoR
-
-LOG_FILE="$(pwd)/log.txt"
-export LOG_FILE
-
 
 # use: enterBaseDirGetAppPathB "/srv" "jellyfin"
 # return: APP_BASE_DIR={input dir}/jellyfin
@@ -198,13 +195,19 @@ getTargetDesktopUser() {
 }
 export -f getTargetDesktopUser
 
-activateXTrace() {
+activateXTraceBashFlags() {
   BASH_FLAGS="-euxo pipefail" #-x turn on xtrace
   echoB "------------------------------------------------------------"
   echoG " xtrace activated for all scripts. Press Enter to continue. "
   echoB "------------------------------------------------------------"
 }
-export -f activateXTrace
+export -f activateXTraceBashFlags
+
+applyBashFlags() {
+  # shellcheck disable=SC2086
+  set ${BASH_FLAGS}
+}
+export -f applyBashFlags
 
 yesNo() {
   local promptText="${1:-Continue}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set ${BASH_FLAGS}
+applyBashFlags
 
 echoG "====================================== Deluge ============================================"
 echoE "It will create the 'deluge' user and the Deluge directories, including the Docker script."
@@ -63,5 +63,6 @@ echoG "Created ${APP_BASE_DIR}/${DELUGE_START_SCRIPT}"
 chmod +x "${APP_BASE_DIR}/${DELUGE_START_SCRIPT}"
 
 echoE "Go to ${APP_BASE_DIR} and run ${DELUGE_START_SCRIPT}"
+echoB "After docker start go to [http://server_name_or_ip:8112] default password is 'deluge'"
 
 echoG "==================== Deluge Docker setup script and directories are ready. ==============="

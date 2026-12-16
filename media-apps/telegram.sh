@@ -1,4 +1,5 @@
 #!/bin/bash
+applyBashFlags
 
 echoG "====================================== telegram-desktop ===================================="
 
