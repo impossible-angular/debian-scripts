@@ -4,11 +4,9 @@
 set -euo pipefail
 
 VERSION="2026.12.17"
-export GREEN='\033[1;32m'
-export NC='\033[0m' # No Color (Reset)
 
 echoG() {
-  echo -e "${GREEN}${1}${NC}"
+  echo -e "\033[1;32m${1}\033[0m"
 }
 
 SR="" # default youtube, m - Music
