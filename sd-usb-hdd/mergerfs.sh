@@ -21,7 +21,7 @@ if [ "${L_D^^}" = 'LOCAL' ]; then
   echoG "Make MergerFS from source [${MERGERFS_TMP}]"
   make deb
 else
-  resolve_docker_image
+  getDockerImageNameAsHost
   echoG "Selected Docker image: ${DOCKER_IMAGE}"
   docker run --rm \
     -v "${MERGERFS_TMP}":"${MERGERFS_TMP}" \

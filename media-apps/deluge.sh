@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 applyBashFlags
-
 echoG "====================================== Deluge ============================================"
 echoE "It will create the 'deluge' user and the Deluge directories, including the Docker script."
-
-# continue install or cancel
 installYesNo
 
 # create user if not exist

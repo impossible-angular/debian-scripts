@@ -6,9 +6,14 @@ exportGlobalVars() {
   NC='\033[0m' # No Color (Reset)
   export RED GREEN CYAN NC
   # Paths
-  HELPER_FILES_DIR="$(pwd)/helper-files"
-  LOG_FILE="$(pwd)/log.txt"
-  export HELPER_FILES_DIR LOG_FILE
+  WORK_DIR=$(pwd)
+  HELPER_FILES_DIR="${WORK_DIR}/helper-files"
+  DEV_APPS_DIR="${WORK_DIR}/dev-apps"
+  MEDIA_APPS_DIR="${WORK_DIR}/media-apps"
+  LOG_FILE="${WORK_DIR}/log.txt"
+  YT_DLP_IA_SCRIPT="yt-dlp-ia"
+  export HELPER_FILES_DIR DEV_APPS_DIR MEDIA_APPS_DIR
+  export LOG_FILE YT_DLP_IA_SCRIPT
   # Flags
   BASH_FLAGS="-euo pipefail"
   export BASH_FLAGS
@@ -72,12 +77,13 @@ installYesNo() {
 }
 export -f installYesNo
 
-# get same version of docker as host
-# is need to make some app from the source
-# let compile inside docker without install dev tools on host
+# To get same version of docker image as host
+# To build binary inside docker without install dev tools on host
+# docker automatically resolve cpu-arch when pulling
+# export HOST_DOCKER_IMAGE
 getDockerImageNameAsHost() {
   if [[ ! -r /etc/os-release ]]; then
-    echo "Cannot read /etc/os-release; defaulting to debian:trixie" >&2
+    echoR "Cannot read /etc/os-release; defaulting to debian:trixie" >&2
     HOST_DOCKER_IMAGE="debian:trixie"
     return 0
   fi
@@ -85,10 +91,10 @@ getDockerImageNameAsHost() {
   # shellcheck disable=SC1091
   . /etc/os-release
 
-  local distro_id="${ID:-debian}"
+  local distroId="${ID:-debian}"
   local codename="${VERSION_CODENAME:-}"
 
-  case "$distro_id" in
+  case "$distroId" in
     debian)
       # Map testing/sid codenames if needed, otherwise use VERSION_CODENAME
       HOST_DOCKER_IMAGE="debian:${codename:-trixie}"
@@ -97,14 +103,39 @@ getDockerImageNameAsHost() {
       HOST_DOCKER_IMAGE="ubuntu:${codename:-noble}"
       ;;
     *)
-      echo "Unsupported distro ID '$distro_id'; falling back to debian:trixie" >&2
+      echoR "Unsupported distro ID '$distroId'; falling back to debian:trixie" >&2
       HOST_DOCKER_IMAGE="debian:trixie"
       ;;
   esac
-  printf '%s\n' "${HOST_DOCKER_IMAGE}"
+  export HOST_DOCKER_IMAGE
 }
 export -f getDockerImageNameAsHost
 
+getArch() {
+  case "$(uname -m)" in
+    x86_64)
+      ARCH="linux-x64"
+      ;;
+    aarch64 | arm64)
+      ARCH="linux-arm64"
+      ;;
+    armv7l)
+      ARCH="linux-armv7l"
+      ;;
+    ppc64le)
+      ARCH="linux-ppc64le"
+      ;;
+    s390x)
+      ARCH="linux-s390x"
+      ;;
+    *)
+      echo "Unsupported architecture: $(uname -m)" >&2
+      exit 1
+      ;;
+  esac
+  export ARCH
+}
+export -f getArch
 
 # create user if not exist
 # use: createSystemUser "mysql"
@@ -170,6 +201,71 @@ checkRootAccess() {
   fi
 }
 export -f checkRootAccess
+
+checkYtDlpDependencies() {
+  local missing=0
+
+  if command -v node >/dev/null 2>&1; then
+    echoG " JS runtime: [node] found: $(command -v node) $(node -v 2>/dev/null || echo 'unknown version')"
+  else
+    echoR " JS runtime: [node] not found!"
+    missing=1
+  fi
+
+  if command -v deno >/dev/null 2>&1; then
+    echoG " JS runtime: [deno] found: $(command -v deno) $(deno -V 2>/dev/null || echo 'unknown version')"
+  else
+    echoR " JS runtime: [deno] not found!"
+    missing=1
+  fi
+
+  if command -v ffmpeg >/dev/null 2>&1; then
+    ffmpegVer=$(ffmpeg -version 2>/dev/null | awk 'NR==1 {print $3}')
+    echoG " Media tool: [ffmpeg] found: $(command -v ffmpeg) ${ffmpegVer:-'unknown version'})"
+  else
+    echoR " Media tool: [ffmpeg] not found!"
+    missing=1
+  fi
+
+  if command -v opustags >/dev/null 2>&1; then
+    opustagsVer=$(opustags -h 2>/dev/null | awk 'NR==1 {print $3}')
+    echoG " Opus tags editor: [opustags] found: $(command -v opustags) ${opustagsVer:-'unknown version'})"
+  else
+    echoR " Opus tags editor: [opustags] not found!"
+    missing=1
+  fi
+
+  return "$missing"
+}
+export -f checkYtDlpDependencies
+
+installYtDlpDependencies() {
+  local missing=0
+
+  if ! command -v node >/dev/null 2>&1; then
+    (
+      cd "${DEV_APPS_DIR}" || exit
+      ./nodejs.sh
+    )
+  fi
+
+  if ! command -v deno >/dev/null 2>&1; then
+    npm install -g --allow-scripts=deno deno
+  fi
+
+  if command -v ffmpeg >/dev/null 2>&1; then
+    cd "${MEDIA_APPS_DIR}" || exit
+    ./ffmmpeg.sh
+  fi
+
+  if command -v opustags >/dev/null 2>&1; then
+    cd "${MEDIA_APPS_DIR}" || exit
+    ./opustags.sh
+  fi
+
+  return "$missing"
+}
+export -f installYtDlpDependencies
 
 # Ask for the target (desktop) user (that will use all installed apps)
 getTargetDesktopUser() {

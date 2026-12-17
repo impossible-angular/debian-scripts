@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 applyBashFlags
-
 echoG "====================================== Gimp =============================================="
-echoE " It will install gimp from apt repository."
-
-# continue install or cancel
+echoE " Install gimp from apt repository."
 installYesNo
 
 apt-get update

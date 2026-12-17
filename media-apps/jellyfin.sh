@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 applyBashFlags
-
 echoG "====================================== Jellyfin =========================================="
 echoE "It will create the 'jellyfin' user and the Jellyfin directories, including the Docker script."
-
-# continue install or cancel
 installYesNo
 
 # create user if not exist

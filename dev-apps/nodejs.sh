@@ -1,35 +1,39 @@
-#!/bin/bash
-set -euo pipefail
+#!/usr/bin/env bash
+applyBashFlags
+echoG "=============================== LTS Node JS  ============================================="
 
-echoG "========================== LTS Node JS =============================="
-
-BASE_URL="https://nodejs.org/dist"
-ARCH="linux-x64"
+NODE_DIST_URL="https://nodejs.org/dist"
 INSTALL_DIR="/usr/local"
+SHA_FILE="SHASUMS256.txt"
 
-echoB "Detecting latest Node.js LTS..."
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf -- "${TMP_DIR}"' EXIT
 
-VERSION=$(curl -fsSL $BASE_URL/index.json | jq -r '[.[] | select(.lts != false)][0].version')
-FILE="node-${VERSION}-${ARCH}.tar.xz"
-SHAFILE="SHASUMS256.txt"
+echoG "Detecting latest Node.js LTS..."
+getArch
+echoG "ARCH: ${ARCH}"
+NODE_VERSION=$(curl -fsSL $NODE_DIST_URL/index.json | jq -r '[.[] | select(.lts != false)][0].version')
+echoG "Latest Node LTS: [${NODE_VERSION}]"
+NODE_TAR_FILE="node-${NODE_VERSION}-${ARCH}.tar.xz"
+echoG "Downloading: [${NODE_TAR_FILE}]"
 
-echoB "Latest LTS: [${VERSION}]"
-echoB "Downloading: [${FILE}]"
+DOWNLOAD_NODE_URL="${NODE_DIST_URL}/${NODE_VERSION}/${NODE_TAR_FILE}"
+NODE_SHA_URL="${NODE_DIST_URL}/${NODE_VERSION}/${SHA_FILE}"
+NODE_INSTALL_FILE="${TMP_DIR}/${NODE_TAR_FILE}"
+NODE_SHA_FILE="${TMP_DIR}/${SHA_FILE}"
 
-URL="${BASE_URL}/${VERSION}/${FILE}"
-URL_SHA="${BASE_URL}/${VERSION}/${SHAFILE}"
-TMP=$(mktemp -d)
-NODE_INSTALL_FILE="${TMP}/${FILE}"
-NODE_SHA_FILE="${TMP}/${SHAFILE}"
+wget -cO "${NODE_INSTALL_FILE}" "${DOWNLOAD_NODE_URL}"
+# using curl -fsSL instead of wget -cO so HTTP 404 responses fail immediately rather than being written into "${NODE_SHA_FILE}".
+curl -fsSL "${NODE_SHA_URL}" -o "${NODE_SHA_FILE}"
 
-curl -fsSL "${URL}" -o "${NODE_INSTALL_FILE}"
-curl -fsSL "${URL_SHA}" -o "${NODE_SHA_FILE}"
+echoG "Verifying checksum..."
+(
+cd "${TMP_DIR}" || exit
+grep -F "  $(basename "${NODE_INSTALL_FILE}")" "${NODE_SHA_FILE}" | sha256sum -c -
+)
+echoG "Checksum verified ✔"
 
-echoB "Verifying checksum..."
-grep "${NODE_INSTALL_FILE}" ${NODE_SHA_FILE} | sha256sum -c -
-echoB "Checksum verified ✔"
-
-echoB "Removing previous Node.js install (if exists)..."
+echoG "Removing previous Node.js install (if exists)..."
 rm -rf \
   "${INSTALL_DIR}/bin/node" \
   "${INSTALL_DIR}/bin/npm" \
@@ -39,15 +43,14 @@ rm -rf \
   "${INSTALL_DIR}/share/doc/node" \
   "${INSTALL_DIR}/share/systemtap/tapset/node.stp" 2>/dev/null || true
 
-echoB "Extracting..."
+echoG "Extracting ${NODE_INSTALL_FILE}..."
 tar -xJf "${NODE_INSTALL_FILE}"
 
-echoB "Installing to ${INSTALL_DIR}..."
+echoG "Installing to ${INSTALL_DIR}..."
 tar -xJf "${NODE_INSTALL_FILE}" -C ${INSTALL_DIR} --strip-components=1
 
-echoB "Cleaning up..."
-rm -rf "${TMP_DIR}"
-
-echoB " node -v: "; node -v;
-echoB " npm -v: "; npm -v;
-echoG "=========================== Installation complete 🎉 =============================="
+echo "Node version is: "
+node -v
+echo "npm version is: "
+npm -v
+echoG "=============================== LTS Node JS Installed 🎉 =================================="

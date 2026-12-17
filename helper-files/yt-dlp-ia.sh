@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
 # add -euxo to show all
-set -euxo pipefail
+set -euo pipefail
 
+VERSION="2026.12.17"
 export GREEN='\033[1;32m'
 export NC='\033[0m' # No Color (Reset)
 
@@ -75,9 +76,12 @@ while [[ $# -gt 0 ]]; do
       TITLE="${1#*=}"
       shift
       ;;
-
+    -v)
+      printf '%s\n' "${VERSION}"
+      exit 0
+      ;;
     *)
-      echoG "Unknown parameter: $1"
+      echoG "Unknown parameter: ${1}"
       exit 1
       ;;
   esac
@@ -124,7 +128,7 @@ checkParamErrors() {
 downloadThumbnail() {
   if [[ ! -f "${THUMBNAIL}" ]]; then
     echoG "Download thumbnail: ${THUMBNAIL}"
-    ./yt-dlp --js-runtimes node --skip-download --write-thumbnail --convert-thumbnails jpg \
+    yt-dlp -v --js-runtimes deno --remote-components ejs:npm --skip-download --write-thumbnail --convert-thumbnails jpg \
              -o "${THUMBNAIL_FOR_YTD}" "${Y_SOURCE}${ID}"
   else
     echoG "Thumbnail already downloaded: ${THUMBNAIL}"
@@ -134,7 +138,7 @@ downloadThumbnail() {
 downloadAudio() {
   if [[ ! -f "${FULL_AUDIO}" ]]; then
     echoG "Download audio AQ: ${AQ}: ${FULL_AUDIO}"
-    ./yt-dlp --js-runtimes node -f ${AQ} -o ${FULL_AUDIO} "${Y_SOURCE}${ID}"
+    yt-dlp -v --js-runtimes deno --remote-components ejs:npm -f "${AQ}" -o "${FULL_AUDIO}" "${Y_SOURCE}${ID}"
   else
     echoG "Audio already downloaded: ${FULL_AUDIO}"
   fi
@@ -143,7 +147,8 @@ downloadAudio() {
 downloadVideo() {
   if [[ ! -f "${FULL_VIDEO}" ]]; then
     echoG "Download video VQ: ${VQ}: ${FULL_VIDEO}"
-    ./yt-dlp --js-runtimes node -f ${VQ} -o ${FULL_VIDEO} "${Y_SOURCE}${ID}"
+#    --remote-components ejs:github
+    yt-dlp -v --js-runtimes deno --remote-components ejs:npm -f "${VQ}" -o "${FULL_VIDEO}" "${Y_SOURCE}${ID}"
   else
     echoG "Video already downloaded: ${FULL_VIDEO}"
   fi
