@@ -40,9 +40,9 @@ echoR() {
 }
 export -f echoR
 
-# use: enterBaseDirGetAppPathB "/srv" "jellyfin"
+# use: enterBaseDirGetAppPath "/srv" "jellyfin"
 # return: APP_BASE_DIR={input dir}/jellyfin
-enterBaseDirGetAppPathB() {
+enterBaseDirGetAppPath() {
   local DEFAULT_DIR="${1:-/}"
   # remove lead and back slash
   local APP_DIR="${2:-}"
@@ -62,15 +62,29 @@ enterBaseDirGetAppPathB() {
   read -r INPUT_BASE_DIR || true
   BASE_DIR="${INPUT_BASE_DIR:-${DEFAULT_DIR}}"
   APP_BASE_DIR="${BASE_DIR%/}/${APP_DIR}"
+  export APP_BASE_DIR
 }
-export -f enterBaseDirGetAppPathB
+export -f enterBaseDirGetAppPath
+
+yesNo() {
+  local promptText="${1:-Continue}"
+  local yesNoReply=""
+
+  printf '%b%s%b' "${CYAN:-}" "$promptText} [Y/n]: " "${NC:-}" >&2
+  read -r yesNoReply || true
+  case "${yesNoReply,,}" in
+      "y"|"yes")
+        return 0 ;;
+      *)
+        return 1 ;;
+  esac
+}
+export -f yesNo
 
 # it will continue install for 'y' or stop for empty or 'n'
 # use: installYesNo
 installYesNo() {
-  printf '%b%s%b' "${CYAN}" "Install? [Y/n]: " "${NC}" >&2
-  read -r YES_NO || true
-  if [ ! "${YES_NO^^}" = 'Y' ]; then
+  if ! yesNo "Do you want to install this app?"; then
     echoR "Installation canceled!"
     exit 1
   fi
@@ -111,7 +125,7 @@ getDockerImageNameAsHost() {
 }
 export -f getDockerImageNameAsHost
 
-getArch() {
+getARCHforNode() {
   case "$(uname -m)" in
     x86_64)
       ARCH="linux-x64"
@@ -135,7 +149,7 @@ getArch() {
   esac
   export ARCH
 }
-export -f getArch
+export -f getARCHforNode
 
 # create user if not exist
 # use: createSystemUser "mysql"
@@ -201,6 +215,18 @@ checkRootAccess() {
   fi
 }
 export -f checkRootAccess
+
+checkDockerInstallation() {
+  local missing=0
+
+  if command -v docker >/dev/null 2>&1; then
+    echoG " Docker found: $(command -v docker) $(docker -v 2>/dev/null || echo 'unknown version')"
+  else
+    echoR " Docker not found!"
+    missing=1
+  fi
+}
+export -f checkDockerInstallation
 
 checkYtDlpDependencies() {
   local missing=0
@@ -268,11 +294,11 @@ installYtDlpDependencies() {
 export -f installYtDlpDependencies
 
 # Ask for the target (desktop) user (that will use all installed apps)
-getTargetDesktopUser() {
+setTargetDesktopUser() {
   if [[ -z "${TARGET_USER:-}" ]]; then
     echoG " =========================================================================================="
     echoG " Most apps will be installed and configured to run under your non-root (work) user account."
-    read -r -p "  Enter the desktop username: " TARGET_USER
+    read -r -p "  Enter the desktop (work) username: " TARGET_USER
   fi
   if [[ -z "${TARGET_USER}" ]]; then
       echoR "Error: Target desktop username cannot be empty."
@@ -289,7 +315,7 @@ getTargetDesktopUser() {
   TARGET_CONFIG_DIR="${TARGET_HOME_DIR}/.config"
   export TARGET_USER TARGET_HOME_DIR TARGET_INSTALL_DIR TARGET_CONFIG_DIR
 }
-export -f getTargetDesktopUser
+export -f setTargetDesktopUser
 
 activateXTraceBashFlags() {
   BASH_FLAGS="-euxo pipefail" #-x turn on xtrace
@@ -305,17 +331,32 @@ applyBashFlags() {
 }
 export -f applyBashFlags
 
-yesNo() {
-  local promptText="${1:-Continue}"
-  local yesNoReply=""
+verifyingSHA256checksum() {
+  local checksumFile="${1:-}"
+  local installFile="${2:-}"
 
-  printf '%b%s%b' "${CYAN:-}" "$promptText} [Y/n]: " "${NC:-}" >&2
-  read -r yesNoReply || true
-  case "${yesNoReply,,}" in
-      "y"|"yes")
-        return 0 ;;
-      *)
-        return 1 ;;
-  esac
+  if [[ -z "${checksumFile}" || ! -f "${checksumFile}" ]]; then
+    echoR "Checksum file not found: '${checksumFile}'. Aborting installation."
+    exit 1
+  fi
+
+  if [[ -z "${installFile}" || ! -f "${installFile}" ]]; then
+    echoR "Install file not found: '${installFile}'. Aborting installation."
+    exit 1
+  fi
+
+  echoG "Verifying checksum"
+  local expectedHash
+  local actualHash
+
+  expectedHash=$(cut -d' ' -f1 < "${checksumFile}")
+  actualHash=$(sha256sum "${installFile}" | cut -d' ' -f1)
+
+  if [[ "${expectedHash}" != "${actualHash}" ]]; then
+    echoR "Checksum mismatch! Aborting installation."
+    exit 1
+  fi
+
+  echoG "Checksum OK ✔"
 }
-export -f yesNo
+export -f verifyingSHA256checksum

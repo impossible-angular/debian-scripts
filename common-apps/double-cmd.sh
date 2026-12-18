@@ -5,7 +5,7 @@ set -euo pipefail
 echoG "========================== Double Commander =================================="
 
 # Ask for the target (desktop) user
-getTargetDesktopUser
+setTargetDesktopUser
 
 apt-get install -y -qq doublecmd-qt 2>&1 | tee -a "${LOG_FILE}"
 

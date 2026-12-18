@@ -14,7 +14,7 @@ find . -type f -name '*.sh' -exec chmod 744 {} +
 # shellcheck disable=SC2034
 MAIN_MENU_ITEMS=(
   "1|Common Apps|cd common-apps && ./index.sh"
-  "2|Dev Apps|cd dev-apps && ./index.sh"
+  "2|Developing Apps|cd dev-apps && ./index.sh"
   "3|Media Apps|cd media-apps && ./index.sh"
   "4|SD, USB, HDD Tools|cd sd-usb-hdd && ./index.sh"
   "9|Set '-o xtrace' to debug scripts|activateXTraceBashFlags"

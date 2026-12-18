@@ -3,7 +3,7 @@ exitScript() {
   echoB "------------------------------------------------------------"
   echoB "       Script execution finished. Goodbye!"
   echoB "------------------------------------------------------------"
-  exit 0
+  exit 1
 }
 export -f exitScript
 
@@ -44,17 +44,19 @@ menu() {
   local arrayName="$1"
   local caption="${2:-Menu}"
   local choice
+  local result
 
   while true; do
     showMenu "$arrayName" "$caption"
     read -r -p "Enter choice [0-9]: " choice || break
 
-    if runMenuChoice "$arrayName" "$choice"; then
-      read -r -p "Press Enter to return to menu..." _ || true
-    else
-      echoE "Invalid option. Press Enter to try again."
-      read -r _ || true
-    fi
+    result=0
+    runMenuChoice "$arrayName" "$choice" || result=$?
+
+    case "${result}" in
+      2) continue ;;
+      *) read -r -p "Press Enter to return to menu..." _ || true ;;
+    esac
   done
 }
 

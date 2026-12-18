@@ -1,39 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -e -u -o pipefail
 
-show_menu() {
-    clear
-    echo "============================================================"
-    echo -e "                       ${CYAN}DEV APPS${NC}"
-    echo "============================================================"
-    echo "    0) MAIN MENU"
-    echo "------------------------------------------------------------"
-    echo "    1) All dev apps 1x"
-    echo "    2) NodeJS"
-    echo "    3) WebStorm"
-    echo "    4) DBeaver"
-    echo "    5) Docker"
-    echo "------------------------------------------------------------"
-    echo "    9) Show Log..."
-    echo "------------------------------------------------------------"
-}
+# shellcheck disable=SC2034
+DEV_MENU_ITEMS=(
+  "0|Back to MAIN MENU|exit 2"
+  "1|WebStorm|./jellyfin.sh"
+  "2|DBeaver|./dbeaver-ce.sh"
+  "3|Docker|./docker.sh"
+  "4|NodeJS|./nodejs.sh"
+)
 
-installed() {
-    echo -e "${CYAN}========================= Installation finished ==============================${NC}"
-    read -p "Press [Enter] to return to the menu..."
-}
-
-while true; do
-    show_menu
-    read -p "Enter choice [0-9]: " choice
-
-    case $choice in
-        0) break;;
-        1) ./all-tools.sh; installed ;;
-        2) ./nodejs.sh; installed ;;
-        3) ./webstorm.sh; installed ;;
-        4) ./dbeaver-ce.sh; installed ;;
-        5) ./docker.sh; installed ;;
-        9) less $LOG_FILE ;;
-        *) echo "Invalid option. Press Enter to try again."; read ;;
-    esac
-done
+menu DEV_MENU_ITEMS "DEVELOPING APPS"

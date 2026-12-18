@@ -4,12 +4,13 @@ echoG "====================================== Jellyfin =========================
 echoE "It will create the 'jellyfin' user and the Jellyfin directories, including the Docker script."
 installYesNo
 
+
 # create user if not exist
 createSystemUser "jellyfin"
 echoG "USER_UID: ${USER_UID}; USER_GID: ${USER_GID}"
 
 #  enter base dir and get app full path
-enterBaseDirGetAppPathB "/srv" "jellyfin"
+enterBaseDirGetAppPath "/srv" "jellyfin"
 JELLYFIN_CONFIG_DIR="${APP_BASE_DIR}/config"
 JELLYFIN_CACHE_DIR="${APP_BASE_DIR}/cache"
 JELLYFIN_MEDIA_DIR="${APP_BASE_DIR}/media"

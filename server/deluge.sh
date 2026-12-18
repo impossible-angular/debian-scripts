@@ -1,15 +1,30 @@
 #!/usr/bin/env bash
 applyBashFlags
-echoG "====================================== Deluge ============================================"
-echoE "It will create the 'deluge' user and the Deluge directories, including the Docker script."
+echoG "====================================== Deluge torrent ===================================="
+echoE " It will:"
+echoE " - Create the 'deluge' user"
+echoE " - Create Deluge directories"
+echoE " - Create Docker script"
 installYesNo
+
+if ! checkDockerInstallation; then
+  echoR "Without Docker, this setup will not work."
+  if yesNo "Install it now (Y) or continue without it (n)?"; then
+    (
+      cd "${DEV_APPS_DIR}" || exit
+      ./docker.sh
+    )
+  else
+    echoR "Docker installation skipped."
+  fi
+fi
 
 # create user if not exist
 createSystemUser "deluge"
 echoG "USER_UID: ${USER_UID}; USER_GID: ${USER_GID}"
 
 #  enter base dir and get app full path
-enterBaseDirGetAppPathB "/srv" "deluge"
+enterBaseDirGetAppPath "/srv" "deluge"
 DELUGE_CONFIG_DIR="${APP_BASE_DIR}/config"
 DELUGE_DOWNLOADS_DIR="${APP_BASE_DIR}/downloads"
 DELUGE_COMPLETED_DIR="${APP_BASE_DIR}/completed"

@@ -1,8 +1,11 @@
-#!/bin/bash
-
-#set -euo pipefail
-
-echoG "====================================== Docker ===================================="
+#!/usr/bin/env bash
+applyBashFlags
+echoG "====================================== Docker ============================================"
+echoE " It will:"
+echoE " - Add Docker's official GPG key"
+echoE " - Add the repository to Apt sources:"
+echoE " - Install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+installYesNo
 
 # Add Docker's official GPG key:
 apt update
@@ -26,48 +29,40 @@ apt update
 # Install Docker core and cli
 apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
+# check status
 systemctl status docker --no-pager
-
 echoB "If Docker is not running, start it manually."
-read -p " Run [systemctl status docker] - [y/n]" choice
-
-if [ "${choice^^}" = 'Y' ]; then
+if yesNo "Execute [systemctl start docker]?"; then
   systemctl start docker
 fi
 
 echoB "Testing docker under ROOT"
+docker run -rm hello-world
 
-docker run hello-world
-
-
-echoG "====================================== Add user to docker group and test docker under this user =============="
-
-usermod -aG docker ${TARGET_USER}
-newgrp docker
-su - ${TARGET_USER} -c "docker run hello-world"
-
-echoG "====================================== Install Docker Desktop  ===================================="
-
-read -p " Install? - [y/n]" choice
-if [ "${choice^^}" != 'Y' ]; then
-  exit 1
+if yesNo "Do you want to add your work user to the docker group?"; then
+  if setTargetDesktopUser; then
+    usermod -aG docker "${TARGET_USER}"
+    newgrp docker
+    echoG "Testing docker under work user: ${TARGET_USER}"
+    su - "${TARGET_USER}" -c "docker run -rm hello-world"
+  fi
 fi
 
-URL_DOCKER_DESKTOP=https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb
-TMP_DIR=$(mktemp -d)
-DOCKER_DESKTOP_INSTALL_FILE="${TMP_DIR}/docker-desktop-amd64.deb"
 
-wget -cO "${DOCKER_DESKTOP_INSTALL_FILE}" "${URL_DOCKER_DESKTOP}"
+if yesNo "Do you want to install Docker Desktop?"; then
+  URL_DOCKER_DESKTOP=https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb
+  TMP_DIR=$(mktemp -d)
+  trap 'rm -rf -- "${TMP_DIR}"' EXIT
+  DOCKER_DESKTOP_INSTALL_FILE="${TMP_DIR}/docker-desktop-amd64.deb"
 
-apt-get install "${DOCKER_DESKTOP_INSTALL_FILE}"
+  wget -cO "${DOCKER_DESKTOP_INSTALL_FILE}" "${URL_DOCKER_DESKTOP}"
+  apt-get install "${DOCKER_DESKTOP_INSTALL_FILE}"
+  echoG "Ignore this message."
+  echoE "couldn't be accessed by user '_apt'. - pkgAcquire::Run (13: Permission denied)"
+  echoG "Generate gpg key for Docker Desktop"
+  echoE "gpg --generate-key"
+  echoG "And run pass init"
+  echoE "pass init key-3ABCD1234EF56G78-example"
+fi
 
-echoR "Ignore this message."
-echoG "couldn't be accessed by user '_apt'. - pkgAcquire::Run (13: Permission denied)"
-
-echoG "Cleaning up..."
-rm -rf "${TMP_DIR}"
-
-echoR "Generate gpg key"
-echoB "gpg --generate-key"
-echoR "Pass it"
-echoB "pass init example-3ABCD1234EF56G78-example"
+echoG "====================================== Docker Installed =================================="

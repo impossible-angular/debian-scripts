@@ -10,7 +10,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf -- "${TMP_DIR}"' EXIT
 
 echoG "Detecting latest Node.js LTS..."
-getArch
+getARCHforNode
 echoG "ARCH: ${ARCH}"
 NODE_VERSION=$(curl -fsSL $NODE_DIST_URL/index.json | jq -r '[.[] | select(.lts != false)][0].version')
 echoG "Latest Node LTS: [${NODE_VERSION}]"
@@ -26,12 +26,7 @@ wget -cO "${NODE_INSTALL_FILE}" "${DOWNLOAD_NODE_URL}"
 # using curl -fsSL instead of wget -cO so HTTP 404 responses fail immediately rather than being written into "${NODE_SHA_FILE}".
 curl -fsSL "${NODE_SHA_URL}" -o "${NODE_SHA_FILE}"
 
-echoG "Verifying checksum..."
-(
-cd "${TMP_DIR}" || exit
-grep -F "  $(basename "${NODE_INSTALL_FILE}")" "${NODE_SHA_FILE}" | sha256sum -c -
-)
-echoG "Checksum verified ✔"
+verifyingSHA256checksum "${NODE_SHA_FILE}" "${NODE_INSTALL_FILE}"
 
 echoG "Removing previous Node.js install (if exists)..."
 rm -rf \
