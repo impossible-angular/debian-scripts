@@ -73,7 +73,7 @@ yesNo() {
   local promptText="${1:-Continue}"
   local yesNoReply=""
 
-  printf '%b%s%b' "${CYAN:-}" "$promptText} [Y/n]: " "${NC:-}" >&2
+  printf '%b%s%b' "$CYAN" "${promptText} [Y/n]: " "$NC" >&2
   read -r yesNoReply || true
   case "${yesNoReply,,}" in
       "y"|"yes")
@@ -364,21 +364,6 @@ verifyingSHA256checksum() {
 }
 export -f verifyingSHA256checksum
 
-isProcessRunning() {
-  local name="${1:-}" pattern matches
-  if [[ -z "$name" ]]; then
-    echoR "Usage: isProcessRunning <process_name>"
-    exit 1
-  fi
-  pattern="[${name:0:1}]${name:1}"
-  matches="$(pgrep -af "$pattern" | awk -v self="$$" '$1 != self' || true)"
-  [[ -n "$matches" ]] || return 0
-
-  echoR "$name is running. Close $name and run script again."
-  exit 1
-}
-export -f isProcessRunning
-
 removeDir() {
   local dir="${1:-}"
   if [[ -z "$dir" ]]; then
@@ -391,3 +376,69 @@ removeDir() {
   }
 }
 export -f removeDir
+
+# Check each PID matched by pgrep and skip it if it is in this script's
+# ancestor chain (from $$ up to PID 1). For example, calling 'webstorm' from
+# webstorm.sh would otherwise match and kill the script itself (and any
+# menu/caller shells above it).
+# $$: PID of the current shell process.
+# $PPID: PID of that shell's parent process (menu loop or terminal)
+processByPattern() {
+  local action="${1:-}" process_name="${2:-}" pattern pids pid cur next_ppid skip
+  if [[ -z "$action" || -z "$process_name" ]]; then
+    echoR "Usage: processByPattern <exist|kill> <name>"
+    return 1
+  fi
+
+  case "$action" in
+    exist|kill) ;;
+    *)
+      echoR "Usage: processByPattern <exist|kill> <name>"
+      return 1
+      ;;
+  esac
+
+  # Prevent pgrep -f from matching its own command line for literal names.
+  pattern="[${process_name:0:1}]${process_name:1}"
+
+  # Grab all PIDs matching the pattern; if none exist, only 'exist' fails.
+  pids="$(pgrep -f "$pattern" || true)"
+  if [[ -z "$pids" ]]; then
+    [[ "$action" == "exist" ]] && return 1
+    return 0
+  fi
+
+  # Loop pgrep's PIDs and skip anything in this script's ancestor chain.
+  for pid in $pids; do
+    skip=0
+    cur="$$"
+
+    while [[ "$cur" -gt 1 ]]; do
+      if [[ "$cur" -eq "$pid" ]]; then
+        skip=1
+        break
+      fi
+      next_ppid="$(awk '/^PPid:/ {print $2; exit}' "/proc/$cur/status" 2>/dev/null || true)"
+      cur="${next_ppid:-0}"
+    done
+
+    # Skip own script process and its ancestors.
+    [[ "$skip" -eq 1 ]] && continue
+
+    # Ignore PIDs that vanished between pgrep and inspection.
+    [[ -r "/proc/$pid/stat" ]] || continue
+
+    # Return true (0) and exit the function for 'exist'.
+    if [[ "$action" == "exist" ]]; then
+      return 0
+    fi
+
+    # Kill for 'kill' parameter.
+    kill "$pid" 2>/dev/null || true
+  done
+
+  # Return false (1) for 'exist' if all matches were skipped as ancestors.
+  [[ "$action" == "exist" ]] && return 1
+  return 0
+}
+export -f processByPattern

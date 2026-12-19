@@ -14,6 +14,7 @@ showMenu() {
 
   clear
   echoE "============================================================"
+  echoE " Curren dir: $(pwd)"
   echoE "                 ${caption}"
   [[ -n "${TARGET_USER:-}" ]] && echoE "     ${GREEN} Target User ${RED}${TARGET_USER}${GREEN} found at ${RED}${TARGET_HOME_DIR}${NC}"
   echoE "============================================================"
@@ -32,6 +33,7 @@ runMenuChoice() {
   for entry in "${itemsRef[@]}"; do
     IFS='|' read -r key label cmd <<< "$entry"
     if [[ "$key" == "$selected" ]]; then
+      # Run all commands from menu in subshell
       eval "$cmd"
       return $?
     fi
