@@ -2,7 +2,7 @@
 applyBashFlags
 echoG "====================================== DBeaver ==========================================="
 echoE " It will:"
-echoE "  - Download DBeaver CE from https://dbeaver.io"
+echoE "  - Download DBeaver CE .deb package from https://dbeaver.io"
 echoE "  - Verify the SHA256 checksum"
 echoE "  - Install the .deb package (and dependencies)"
 installYesNo

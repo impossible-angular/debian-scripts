@@ -5,6 +5,9 @@ exportGlobalVars() {
   CYAN='\033[1;36m'
   NC='\033[0m' # No Color (Reset)
   export RED GREEN CYAN NC
+  # Codes
+  EXIT_SUBMENU=2
+  export EXIT_SUBMENU
   # Paths
   WORK_DIR=$(pwd)
   HELPER_FILES_DIR="${WORK_DIR}/helper-files"
@@ -360,3 +363,31 @@ verifyingSHA256checksum() {
   echoG "Checksum OK ✔"
 }
 export -f verifyingSHA256checksum
+
+isProcessRunning() {
+  local name="${1:-}" pattern matches
+  if [[ -z "$name" ]]; then
+    echoR "Usage: isProcessRunning <process_name>"
+    exit 1
+  fi
+  pattern="[${name:0:1}]${name:1}"
+  matches="$(pgrep -af "$pattern" | awk -v self="$$" '$1 != self' || true)"
+  [[ -n "$matches" ]] || return 0
+
+  echoR "$name is running. Close $name and run script again."
+  exit 1
+}
+export -f isProcessRunning
+
+removeDir() {
+  local dir="${1:-}"
+  if [[ -z "$dir" ]]; then
+    echoR "Usage: removeDir <directory>"
+    exit 1
+  fi
+  rm -rf -- "$dir" || {
+    echoR "Failed to remove $dir"
+    exit 1
+  }
+}
+export -f removeDir

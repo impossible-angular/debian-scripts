@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 applyBashFlags
 echoG "=============================== LTS Node JS  ============================================="
+echoE " It will:"
+echoE "  - Download NodeJS tarball from https://nodejs.org"
+echoE "  - Verify the SHA256 checksum"
+echoE "  - Remove previous version if exists"
+echoE "  - Extracting tar file to bin, lib, share"
+installYesNo
 
 NODE_DIST_URL="https://nodejs.org/dist"
 INSTALL_DIR="/usr/local"

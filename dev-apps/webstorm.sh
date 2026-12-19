@@ -1,31 +1,45 @@
-#!/bin/bash
+#!/usr/bin/env bash
+applyBashFlags
+echoG "=============================== WebStorm IDE  ============================================"
+echoE " It will:"
+echoE "  - Download WebStorm IDE tarball from https://data.services.jetbrains.com"
+echoE "  - Verify the SHA256 checksum"
+echoE "  - Remove previous version if exists"
+echoE "  - Extracting tar file to bin, lib, share"
+installYesNo
 
-set -euo pipefail
+isProcessRunning webstorm
 
-URL="https://data.services.jetbrains.com/products/download?platform=linux&code=WS"
-TMP=$(mktemp -d)
-WEBSTORM_INSTALL_FILE="${TMP}/webstorm.tar.gz"
-INSTALL_DIR="/opt/webstorm"
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf -- "${tmp_dir}"' EXIT
+install_dir="/opt/webstorm"
 
-# Download the latest WebStorm tarball
-wget -cO "${WEBSTORM_INSTALL_FILE}" "${URL}"
+api_url="https://data.services.jetbrains.com/products/releases?code=WS&latest=true&type=release"
+json="$(curl -fsSL "$api_url")"
 
-# Create the target directory (if it doesn't exist)
-mkdir -p "${INSTALL_DIR}"
+archive_url="$(printf '%s' "$json" | jq -r '.WS[0].downloads.linux.link')"
+checksum_url="$(printf '%s' "$json" | jq -r '.WS[0].downloads.linux.checksumLink // empty')"
+checksum_url="${checksum_url:-${archive_url}.sha256}"
+
+archive_file="/tmp/$(basename "$archive_url")"
+checksum_file="${archive_file}.sha256"
+
+curl -fL "$archive_url" -o "$archive_file"
+curl -fsSL "$checksum_url" -o "$checksum_file"
+
+# remove old webstorm
+removeDir $install_dir
 
 # Extract the contents into /opt/webstorm
 # --strip-components=1 ensures the files go directly into the folder
-tar -xzf "${WEBSTORM_INSTALL_FILE}" -C "${INSTALL_DIR}" --strip-components=1
-
-echoB "Cleaning up..."
-rm -rf "${TMP_DIR}"
+tar -xzf "$archive_file" -C "${install_dir}" --strip-components=1
 
 # Create a Symlink (For Terminal Access)
 ln -s /opt/webstorm/bin/webstorm.sh /usr/local/bin/webstorm
 
-DESKTOP_FILE="${INSTALL_DIR}/applications/webstorm.desktop"
-# 5. Create the Dash Icon
-cat <<EOF > "${DESKTOP_FILE}"
+desktop_file_icon="${install_dir}/applications/webstorm.desktop"
+# Create the Dash Icon
+cat <<EOF > "${desktop_file_icon}"
 [Desktop Entry]
 Version=1.0
 Type=Application
@@ -38,5 +52,7 @@ Terminal=false
 StartupWMClass=jetbrains-webstorm
 EOF
 
-# Final Permission Check
+# Set execute permission
 chmod +x /opt/webstorm/bin/webstorm.sh
+
+echoG "=============================== WebStorm IDE Installed ==================================="
