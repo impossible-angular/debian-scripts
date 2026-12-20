@@ -5,9 +5,9 @@ set -e -u -o pipefail
 DEV_MENU_ITEMS=(
   "0|Back to MAIN MENU|exit ${EXIT_SUBMENU}"
   "1|WebStorm|${DEV_APPS_DIR}/webstorm.sh"
-  "2|DBeaver|./dbeaver-ce.sh"
-  "3|Docker|./docker.sh"
-  "4|NodeJS|./nodejs.sh"
+  "2|DBeaver|${DEV_APPS_DIR}/dbeaver-ce.sh"
+  "3|Docker|${DEV_APPS_DIR}/docker.sh"
+  "4|NodeJS|${DEV_APPS_DIR}/nodejs.sh"
 )
 
 menu DEV_MENU_ITEMS "DEVELOPING APPS"
