@@ -130,7 +130,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     ffmpegArgs.push(tempOutput);
 
     console.log(`\nRunning ffmpeg -> ${tempOutput}\n`);
-    await execFileAsync('ffmpeg', ffmpegArgs, runFfmpegStreaming);
+    await execFileAsync('ffmpeg', runFfmpegStreaming(ffmpegArgs));
 
     await rename(inputPath, backupPath);
     await rename(tempOutput, inputPath);
@@ -138,7 +138,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     console.log(`Done! Original backed up to: ${backupPath}`);
 }
 
-console.log('Version 1.0.0');
+console.log('Version 1.0.1');
 const target = process.argv[2];
 if (!target) {
     console.error('Usage: node convert-dts-to-eac3.ts <file.mkv>');
