@@ -56,7 +56,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
 
     audioStreams.forEach((stream, audioIdx) => {
         const codec = (stream.codec_name ?? '').toLowerCase();
-        const isDts = codec === 'dts' || codec === 'dca';
+        const isDts = codec === 'dts' || codec === 'dca' || codec === 'truehd';
 
         if (isDts) {
             dtsAudioIndices.push(audioIdx);
