@@ -1,4 +1,5 @@
-docker build --no-cache -t dts-to-eac3
+#docker build --no-cache -t dts-to-eac3 .
+docker build --no-cache -t dts-to-eac3 .
 
 # Test on a real file (mounts the folder containing movie.mkv)
 docker run --rm \
