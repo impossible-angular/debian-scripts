@@ -1,5 +1,5 @@
 // convert-dts-to-eac3.ts
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { access, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -138,6 +138,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     console.log(`Done! Original backed up to: ${backupPath}`);
 }
 
+console.log('Version 1.0.0');
 const target = process.argv[2];
 if (!target) {
     console.error('Usage: node convert-dts-to-eac3.ts <file.mkv>');
