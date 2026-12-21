@@ -60,6 +60,7 @@ docker run --rm \
         libgnutls28-dev
     echo "========================= configure =========================== "
     ./configure \
+      --pkg-config-flags="--static"
       --enable-gpl \
       --enable-libass \
       --enable-libfreetype \
