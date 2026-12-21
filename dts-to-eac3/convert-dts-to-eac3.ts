@@ -127,9 +127,9 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
             const bitrate = channels >= 6 ? '640k' : '384k';
             const lang = stream.tags?.language ?? 'und';
             console.log(
-                `[CONVERT] Audio #${audioIdx} (stream ${stream.index}, ${codec}, ${channels}ch, ${lang}) -> eac3 @ ${bitrate}${needsDownmix ? ' (downmix 5.1)' : ''}`,
+                `[CONVERT] Audio #${audioIdx} (stream ${stream.index}, ${codec}, ${channels}ch, ${lang}) -> ac3 @ ${bitrate}${needsDownmix ? ' (downmix 5.1)' : ''}`,
             );
-            ffmpegArgs.push(`-c:a:${audioIdx}`, 'eac3', `-b:a:${audioIdx}`, bitrate);
+            ffmpegArgs.push(`-c:a:${audioIdx}`, 'ac3', `-b:a:${audioIdx}`, bitrate);
             if (needsDownmix) {
                 ffmpegArgs.push(`-ac:a:${audioIdx}`, '6');
             }
@@ -147,7 +147,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
 
     const dir = path.dirname(inputPath);
     const base = path.basename(inputPath, path.extname(inputPath));
-    const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
+    const tempOutput = path.join(dir, `${base}.ac3.tmp.mkv`);
     const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
 
     ffmpegArgs.push(tempOutput);
