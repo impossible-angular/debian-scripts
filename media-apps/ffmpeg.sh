@@ -60,13 +60,10 @@ docker run --rm \
         libgnutls28-dev \
         libunistring-dev \
         libnuma-dev
-    echo "========================= check pkg-config===================== "
-    pkg-config --exists --print-errors --static --libs gnutls
     echo "========================= configure =========================== "
     ./configure \
       --pkg-config-flags=--static \
       --enable-gpl \
-      --enable-libass \
       --enable-libfreetype \
       --enable-libmp3lame \
       --enable-libopus \
