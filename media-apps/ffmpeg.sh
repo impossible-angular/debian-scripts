@@ -57,7 +57,8 @@ docker run --rm \
         libvpx-dev \
         libx264-dev \
         libx265-dev \
-        libgnutls28-dev
+        libgnutls28-dev \
+        libunistring-dev
     echo "========================= check pkg-config===================== "
     pkg-config --exists --print-errors --static --libs gnutls
     echo "========================= configure =========================== "
