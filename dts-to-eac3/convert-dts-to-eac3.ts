@@ -2,14 +2,47 @@
 import { execFile, spawn } from 'node:child_process';
 import { access, rename } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { createInterface } from 'node:readline';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+
+interface FfprobeStream {
+    index: number;
+    codec_type: string;
+    codec_name?: string;
+    channels?: number;
+    tags?: { language?: string; title?: string };
+}
+
+interface FfprobeOutput {
+    streams: FfprobeStream[];
+}
+
+function formatCommandForShell(binary: string, args: string[]): string {
+    const quote = (value: string): string => {
+        if (value.length === 0) {
+            return "''";
+        }
+        if (/^[A-Za-z0-9_./:=+-]+$/.test(value)) {
+            return value;
+        }
+        return `'${value.replace(/'/g, `'\\''`)}'`;
+    };
+
+    return [binary, ...args].map(quote).join(' ');
+}
 
 function runFfmpegStreaming(args: string[]): Promise<void> {
     return new Promise((resolve, reject) => {
         const child = spawn('ffmpeg', args, {
             stdio: ['ignore', 'ignore', 'pipe'],
         });
+
+        if (!child.stderr) {
+            reject(new Error('ffmpeg stderr stream was not available'));
+            return;
+        }
 
         let stderrTail = '';
         const rl = createInterface({ input: child.stderr });
@@ -42,20 +75,6 @@ function runFfmpegStreaming(args: string[]): Promise<void> {
             }
         });
     });
-}
-
-const execFileAsync = promisify(execFile);
-
-interface FfprobeStream {
-    index: number;
-    codec_type: string;
-    codec_name?: string;
-    channels?: number;
-    tags?: { language?: string; title?: string };
-}
-
-interface FfprobeOutput {
-    streams: FfprobeStream[];
 }
 
 async function probeAudioStreams(inputPath: string): Promise<FfprobeStream[]> {
@@ -99,17 +118,21 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
 
     audioStreams.forEach((stream, audioIdx) => {
         const codec = (stream.codec_name ?? '').toLowerCase();
-        const isDts = codec === 'dts' || codec === 'dca' || codec === 'truehd';
+        const isTarget = codec === 'dts' || codec === 'dca' || codec === 'truehd';
 
-        if (isDts) {
+        if (isTarget) {
             dtsAudioIndices.push(audioIdx);
             const channels = stream.channels ?? 6;
+            const needsDownmix = codec === 'truehd' && channels >= 8;
             const bitrate = channels >= 6 ? '640k' : '384k';
             const lang = stream.tags?.language ?? 'und';
             console.log(
-                `[CONVERT] Audio #${audioIdx} (stream ${stream.index}, ${codec}, ${channels}ch, ${lang}) -> eac3 @ ${bitrate}`,
+                `[CONVERT] Audio #${audioIdx} (stream ${stream.index}, ${codec}, ${channels}ch, ${lang}) -> eac3 @ ${bitrate}${needsDownmix ? ' (downmix 5.1)' : ''}`,
             );
             ffmpegArgs.push(`-c:a:${audioIdx}`, 'eac3', `-b:a:${audioIdx}`, bitrate);
+            if (needsDownmix) {
+                ffmpegArgs.push(`-ac:a:${audioIdx}`, '6');
+            }
         } else {
             console.log(
                 `[COPY]    Audio #${audioIdx} (stream ${stream.index}, ${codec})`,
@@ -118,7 +141,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     });
 
     if (dtsAudioIndices.length === 0) {
-        console.log('No DTS audio tracks detected. File left unchanged.');
+        console.log('No DTS or TrueHD audio tracks detected. File left unchanged.');
         return;
     }
 
@@ -129,8 +152,9 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
 
     ffmpegArgs.push(tempOutput);
 
-    console.log(`\nRunning ffmpeg -> ${tempOutput}\n`);
-    await execFileAsync('ffmpeg', runFfmpegStreaming(ffmpegArgs));
+    console.log(`\nRunning ffmpeg -> ${tempOutput}`);
+    console.log(`${formatCommandForShell('ffmpeg', ffmpegArgs)}\n`);
+    await runFfmpegStreaming(ffmpegArgs);
 
     await rename(inputPath, backupPath);
     await rename(tempOutput, inputPath);
@@ -138,7 +162,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     console.log(`Done! Original backed up to: ${backupPath}`);
 }
 
-console.log('Version 1.0.1');
+console.log('Version 1.0.2');
 const target = process.argv[2];
 if (!target) {
     console.error('Usage: node convert-dts-to-eac3.ts <file.mkv>');
