@@ -47,6 +47,9 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     const dtsAudioIndices: number[] = [];
     const ffmpegArgs: string[] = [
         '-y',
+        '-nostdin',
+        '-loglevel', 'warning',
+        '-stats',
         '-i', inputPath,
         '-map', '0',
         '-map_metadata', '0',
