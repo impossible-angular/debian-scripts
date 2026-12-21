@@ -43,7 +43,6 @@ docker run --rm \
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential \
-        libgnutls28-dev \
         pkg-config \
         yasm \
         nasm \
@@ -60,7 +59,7 @@ docker run --rm \
         libx265-dev \
         libgnutls28-dev
     echo "========================= check pkg-config===================== "
-    pkg-config --modversion gnutls
+    pkg-config --exists --print-errors --static --libs gnutls
     echo "========================= configure =========================== "
     ./configure \
       --pkg-config-flags="--static" \
