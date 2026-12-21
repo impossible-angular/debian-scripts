@@ -3,6 +3,46 @@ import { execFile } from 'node:child_process';
 import { access, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { createInterface } from 'node:readline';
+
+function runFfmpegStreaming(args: string[]): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const child = spawn('ffmpeg', args, {
+            stdio: ['ignore', 'ignore', 'pipe'],
+        });
+
+        let stderrTail = '';
+        const rl = createInterface({ input: child.stderr });
+
+        rl.on('line', (line) => {
+            stderrTail = `${stderrTail}\n${line}`.slice(-8192);
+            const trimmed = line.trim();
+            if (!trimmed) return;
+
+            if (trimmed.includes('time=')) {
+                process.stdout.write(`\r\x1b[K[ffmpeg] ${trimmed}`);
+            } else {
+                process.stdout.write(`\r\x1b[K[ffmpeg] ${trimmed}\n`);
+            }
+        });
+
+        child.on('error', (err) => {
+            rl.close();
+            process.stdout.write('\n');
+            reject(err);
+        });
+
+        child.on('close', (code) => {
+            rl.close();
+            process.stdout.write('\n');
+            if (code === 0) {
+                resolve();
+            } else {
+                reject(new Error(`ffmpeg exited with code ${code}\n${stderrTail.trim()}`));
+            }
+        });
+    });
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -90,7 +130,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     ffmpegArgs.push(tempOutput);
 
     console.log(`\nRunning ffmpeg -> ${tempOutput}\n`);
-    await execFileAsync('ffmpeg', ffmpegArgs, { maxBuffer: 1024 * 1024 * 20 });
+    await execFileAsync('ffmpeg', ffmpegArgs, runFfmpegStreaming);
 
     await rename(inputPath, backupPath);
     await rename(tempOutput, inputPath);
