@@ -62,8 +62,8 @@ docker run --rm \
         libnuma-dev
     echo "========================= configure =========================== "
     ./configure \
-      --pkg-config-flags=--static \
       --enable-gpl \
+      --enable-libass \
       --enable-libfreetype \
       --enable-libmp3lame \
       --enable-libopus \
