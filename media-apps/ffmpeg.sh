@@ -64,7 +64,7 @@ docker run --rm \
     pkg-config --exists --print-errors --static --libs gnutls
     echo "========================= configure =========================== "
     ./configure \
-      --pkg-config-flags="--static" \
+      --pkg-config-flags=--static \
       --enable-gpl \
       --enable-libass \
       --enable-libfreetype \
