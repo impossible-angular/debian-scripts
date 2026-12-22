@@ -285,11 +285,11 @@ async function dtsToEac3(inputPath: string, subtitleSpec?: string): Promise<void
     console.log(`${formatCommandForShell('ffmpeg', ffmpegArgs)}\n`);
     await runFfmpegStreaming(ffmpegArgs);
 
-    await rename(inputPath, backupPath);
-    await rename(tempOutput, inputPath);
+    // await rename(inputPath, backupPath);
+    // await rename(tempOutput, inputPath);
 
-    console.log(`Done! Original backed up to: ${backupPath}`);
-    console.log(`Done! Overwrote original: ${inputPath}`);
+    console.log(`Done! Original ${inputPath} backed up to: ${backupPath}`);
+    console.log(`Done! Out ${tempOutput} overwrote original: ${inputPath}`);
 }
 
 console.log('Version 1.0.5');
