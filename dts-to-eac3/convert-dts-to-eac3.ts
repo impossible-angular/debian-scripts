@@ -90,6 +90,28 @@ async function probeStreams(inputPath: string, streamSelector: 'a' | 's'): Promi
     return data.streams ?? [];
 }
 
+function parseSubtitleSelection(spec?: string): Set<number> | null {
+    if (spec === undefined) {
+        return null; // null = extract all subtitle streams
+    }
+
+    const trimmed = spec.trim();
+    if (trimmed === '') {
+        return new Set<number>(); // explicit empty string = extract none
+    }
+
+    const selected = new Set<number>();
+    for (const rawPart of trimmed.split(',')) {
+        const part = rawPart.trim();
+        if (!/^\d+$/.test(part)) {
+            throw new Error(`Invalid subtitle index "${part}" in selector "${spec}". Expected comma-separated non-negative integers.`);
+        }
+        selected.add(Number.parseInt(part, 10));
+    }
+
+    return selected;
+}
+
 function getSubtitleExtension(codecName: string): string {
     switch (codecName.toLowerCase()) {
         case 'subrip':
@@ -122,13 +144,28 @@ async function extractSubtitles(
     subtitleStreams: FfprobeStream[],
     dir: string,
     base: string,
+    selectedIndices: Set<number> | null,
 ): Promise<void> {
     if (subtitleStreams.length === 0) {
         console.log('No subtitle streams found to extract.');
         return;
     }
 
+    if (selectedIndices !== null) {
+        for (const idx of selectedIndices) {
+            if (idx >= subtitleStreams.length) {
+                console.warn(`[WARN] Requested subtitle index ${idx} is out of range (file has ${subtitleStreams.length} subtitle streams).`);
+            }
+        }
+    }
+
+    let extractedCount = 0;
+
     for (const [subIdx, stream] of subtitleStreams.entries()) {
+        if (selectedIndices !== null && !selectedIndices.has(subIdx)) {
+            continue;
+        }
+
         const codec = (stream.codec_name ?? 'unknown').toLowerCase();
         const lang = sanitizeLang(stream.tags?.language);
         const ext = getSubtitleExtension(codec);
@@ -151,19 +188,26 @@ async function extractSubtitles(
 
         try {
             await runFfmpegStreaming(args);
+            extractedCount++;
         } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             console.warn(`[WARN] Failed to extract subtitle #${subIdx} (${codec}): ${msg}`);
         }
     }
+
+    if (selectedIndices !== null && extractedCount === 0) {
+        console.log('No matching subtitle streams extracted for the requested selection.');
+    }
 }
 
-async function convertDtsToEac3(inputPath: string): Promise<void> {
+async function convertDtsToEac3(inputPath: string, subtitleSpec?: string): Promise<void> {
     await access(inputPath);
 
     if (path.extname(inputPath).toLowerCase() !== '.mkv') {
         throw new Error(`Expected an .mkv file, got: ${inputPath}`);
     }
+
+    const selectedSubtitles = parseSubtitleSelection(subtitleSpec);
 
     const [audioStreams, subtitleStreams] = await Promise.all([
         probeStreams(inputPath, 'a'),
@@ -173,7 +217,7 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     const dir = path.dirname(inputPath);
     const base = path.basename(inputPath, path.extname(inputPath));
 
-    await extractSubtitles(inputPath, subtitleStreams, dir, base);
+    await extractSubtitles(inputPath, subtitleStreams, dir, base, selectedSubtitles);
 
     if (audioStreams.length === 0) {
         console.log('No audio streams found. Nothing to remux.');
@@ -195,29 +239,37 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
         '-sn',
     ];
 
-    audioStreams.forEach((stream, audioIdx) => {
+    let outputAudioIdx = 0;
+
+    for (const stream of audioStreams) {
         const codec = (stream.codec_name ?? '').toLowerCase();
         const isTarget = codec === 'dts' || codec === 'dca' || codec === 'truehd';
 
         if (isTarget) {
-            convertedAudioIndices.push(audioIdx);
             const channels = stream.channels ?? 6;
             const needsDownmix = codec === 'truehd' && channels >= 8;
             const bitrate = channels >= 6 ? '640k' : '384k';
             const lang = sanitizeLang(stream.tags?.language);
             console.log(
-                `[CONVERT] Audio #${audioIdx} (stream ${stream.index}, ${codec}, ${channels}ch, ${lang}) -> eac3 @ ${bitrate}${needsDownmix ? ' (downmix 5.1)' : ''}`,
+                `[CONVERT] Audio #${outputAudioIdx} (stream ${stream.index}, ${codec}, ${channels}ch, ${lang}) -> eac3 @ ${bitrate}${needsDownmix ? ' (downmix 5.1)' : ''}`,
             );
-            ffmpegArgs.push(`-c:a:${audioIdx}`, 'eac3', `-b:a:${audioIdx}`, bitrate);
+            ffmpegArgs.push(
+                `-c:a:${outputAudioIdx}`, 'eac3',
+                `-b:a:${outputAudioIdx}`, bitrate,
+            );
             if (needsDownmix) {
-                ffmpegArgs.push(`-ac:a:${audioIdx}`, '6');
+                ffmpegArgs.push(`-ac:a:${outputAudioIdx}`, '6');
             }
+            convertedAudioIndices.push(outputAudioIdx);
         } else {
             console.log(
-                `[COPY]    Audio #${audioIdx} (stream ${stream.index}, ${codec})`,
+                `[COPY]    Audio #${outputAudioIdx} (stream ${stream.index}, ${codec})`,
             );
+            ffmpegArgs.push(`-c:a:${outputAudioIdx}`, 'copy');
         }
-    });
+
+        outputAudioIdx++;
+    }
 
     if (convertedAudioIndices.length === 0 && subtitleStreams.length === 0) {
         console.log('No DTS/TrueHD audio or subtitle tracks to process. File left unchanged.');
@@ -225,7 +277,6 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     }
 
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
-    const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
 
     ffmpegArgs.push(tempOutput);
 
@@ -233,19 +284,21 @@ async function convertDtsToEac3(inputPath: string): Promise<void> {
     console.log(`${formatCommandForShell('ffmpeg', ffmpegArgs)}\n`);
     await runFfmpegStreaming(ffmpegArgs);
 
-    await rename(inputPath, backupPath);
     await rename(tempOutput, inputPath);
 
-    console.log(`Done! Original backed up to: ${backupPath}`);
+    console.log(`Done! Overwrote original: ${inputPath}`);
 }
 
-console.log('Version 1.0.4');
+console.log('Version 1.0.5');
 const target = process.argv[2];
+const subtitleSpec = process.argv[3];
+
 if (!target) {
-    console.error('Usage: node convert-dts-to-eac3.ts <file.mkv>');
+    console.error('Usage: node convert-dts-to-eac3.ts <file.mkv> [subtitle_indices]');
+    console.error('Example: node convert-dts-to-eac3.ts /media/video.mkv "0,1,2"');
     process.exitCode = 1;
 } else {
-    convertDtsToEac3(path.resolve(target)).catch((err) => {
+    convertDtsToEac3(path.resolve(target), subtitleSpec).catch((err) => {
         console.error('Error:', err instanceof Error ? err.message : err);
         process.exitCode = 1;
     });
