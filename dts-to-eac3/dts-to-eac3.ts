@@ -200,7 +200,7 @@ async function extractSubtitles(
     }
 }
 
-async function convertDtsToEac3(inputPath: string, subtitleSpec?: string): Promise<void> {
+async function dtsToEac3(inputPath: string, subtitleSpec?: string): Promise<void> {
     await access(inputPath);
 
     if (path.extname(inputPath).toLowerCase() !== '.mkv') {
@@ -298,7 +298,7 @@ if (!target) {
     console.error('Example: node convert-dts-to-eac3.ts /media/video.mkv "0,1,2"');
     process.exitCode = 1;
 } else {
-    convertDtsToEac3(path.resolve(target), subtitleSpec).catch((err) => {
+    dtsToEac3(path.resolve(target), subtitleSpec).catch((err) => {
         console.error('Error:', err instanceof Error ? err.message : err);
         process.exitCode = 1;
     });

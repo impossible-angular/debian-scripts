@@ -7,6 +7,6 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY convert-dts-to-eac3.ts .
+COPY dts-to-eac3.ts .
 
-ENTRYPOINT ["node", "/app/convert-dts-to-eac3.ts"]
+ENTRYPOINT ["node", "/app/dts-to-eac3.ts"]
