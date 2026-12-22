@@ -126,7 +126,7 @@ checkParamErrors() {
 downloadThumbnail() {
   if [[ ! -f "${THUMBNAIL}" ]]; then
     echoG "Download thumbnail: ${THUMBNAIL}"
-    yt-dlp -v --js-runtimes deno --remote-components ejs:npm --skip-download --write-thumbnail --convert-thumbnails jpg \
+    yt-dlp -v --js-runtimes deno --remote-components ejs:npm --cookies-from-browser firefox --skip-download --write-thumbnail --convert-thumbnails jpg \
              -o "${THUMBNAIL_FOR_YTD}" "${Y_SOURCE}${ID}"
   else
     echoG "Thumbnail already downloaded: ${THUMBNAIL}"
@@ -136,7 +136,7 @@ downloadThumbnail() {
 downloadAudio() {
   if [[ ! -f "${FULL_AUDIO}" ]]; then
     echoG "Download audio AQ: ${AQ}: ${FULL_AUDIO}"
-    yt-dlp -v --js-runtimes deno --remote-components ejs:npm -f "${AQ}" -o "${FULL_AUDIO}" "${Y_SOURCE}${ID}"
+    yt-dlp -v --js-runtimes deno --remote-components ejs:npm --cookies-from-browser firefox -f "${AQ}" -o "${FULL_AUDIO}" "${Y_SOURCE}${ID}"
   else
     echoG "Audio already downloaded: ${FULL_AUDIO}"
   fi
@@ -146,7 +146,7 @@ downloadVideo() {
   if [[ ! -f "${FULL_VIDEO}" ]]; then
     echoG "Download video VQ: ${VQ}: ${FULL_VIDEO}"
 #    --remote-components ejs:github
-    yt-dlp -v --js-runtimes deno --remote-components ejs:npm -f "${VQ}" -o "${FULL_VIDEO}" "${Y_SOURCE}${ID}"
+    yt-dlp -v --js-runtimes deno --remote-components ejs:npm --cookies-from-browser firefox -f "${VQ}" -o "${FULL_VIDEO}" "${Y_SOURCE}${ID}"
   else
     echoG "Video already downloaded: ${FULL_VIDEO}"
   fi
