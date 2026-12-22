@@ -28,10 +28,11 @@ case "$ACTION" in
     info)
         docker run --rm \
             --user "$(id -u):$(id -g)" \
-            --entrypoint ffprobe \
+            --entrypoint ffmpeg \
             -v "/srv/tmp:/media:ro" \
             dts-to-eac3 \
-            -v error -show_format -show_streams -of json "/media/${MEDIA_FILE}"
+            -i \
+             "/media/${MEDIA_FILE}"
         ;;
     *)
         echo "Unknown action: $ACTION (expected 'convert' or 'info')" >&2

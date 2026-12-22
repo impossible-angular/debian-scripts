@@ -277,6 +277,7 @@ async function dtsToEac3(inputPath: string, subtitleSpec?: string): Promise<void
     }
 
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
+    const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
 
     ffmpegArgs.push(tempOutput);
 
@@ -284,8 +285,10 @@ async function dtsToEac3(inputPath: string, subtitleSpec?: string): Promise<void
     console.log(`${formatCommandForShell('ffmpeg', ffmpegArgs)}\n`);
     await runFfmpegStreaming(ffmpegArgs);
 
+    await rename(inputPath, backupPath);
     await rename(tempOutput, inputPath);
 
+    console.log(`Done! Original backed up to: ${backupPath}`);
     console.log(`Done! Overwrote original: ${inputPath}`);
 }
 
