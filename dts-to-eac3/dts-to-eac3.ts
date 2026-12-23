@@ -293,6 +293,7 @@ async function dtsToEac3(
         '-sn',
         '-map_metadata', '0',
         '-map_chapters', '0',
+        '-metadata:s:a', 'title=',
     ];
 
     // Map only the selected global audio indices (e.g. 0:1, 0:2, 0:4)
