@@ -183,41 +183,62 @@ async function extractSubtitles(
     }
 }
 
+async function isBinaryAvailable(binary: string): Promise<boolean> {
+    try {
+        await execFileAsync(binary, ['--version']);
+        return true;
+    } catch (err: unknown) {
+        const code = (err as NodeJS.ErrnoException | undefined)?.code;
+        return code !== 'ENOENT';
+    }
+}
+
 async function stripProfile7Lossless(
     inputPath: string,
     videoStreamIndex: number,
     cleanHevcPath: string,
 ): Promise<void> {
-    // Extract raw HEVC Annex B -> dovi_tool remove -> clean base HDR10 bitstream
-    await new Promise<void>((resolve, reject) => {
-        const ff = spawn('ffmpeg', [
-            '-v', 'error',
-            '-i', inputPath,
-            '-map', `0:${videoStreamIndex}`,
-            '-c:v', 'copy',
-            '-bsf:v', 'hevc_mp4toannexb',
-            '-f', 'hevc',
-            '-',
-        ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const ffArgs = [
+        '-v', 'error',
+        '-i', inputPath,
+        '-map', `0:${videoStreamIndex}`,
+        '-c:v', 'copy',
+        '-bsf:v', 'hevc_mp4toannexb',
+        '-f', 'hevc',
+        '-',
+    ];
+    const dvArgs = ['remove', '-i', '-', '-o', cleanHevcPath];
 
-        const dv = spawn('dovi_tool', [
-            'remove',
-            '-i', '-',
-            '-o', cleanHevcPath,
-        ], { stdio: ['pipe', 'ignore', 'pipe'] });
+    console.log(
+        `[DV PIPELINE] ${formatCommandForShell('ffmpeg', ffArgs)} | ${formatCommandForShell('dovi_tool', dvArgs)}`,
+    );
+
+    await new Promise<void>((resolve, reject) => {
+        const ff = spawn('ffmpeg', ffArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+        const dv = spawn('dovi_tool', dvArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
 
         let errText = '';
-        ff.stderr?.on('data', (d) => { errText += d.toString(); });
-        dv.stderr?.on('data', (d) => { errText += d.toString(); });
+        const onLine = (prefix: string, chunk: Buffer) => {
+            const text = chunk.toString();
+            errText = `${errText}${text}`.slice(-8192);
+            for (const rawLine of text.split(/\r?\n/)) {
+                const trimmed = rawLine.trim();
+                if (!trimmed) continue;
+                process.stdout.write(`\r\x1b[K[${prefix}] ${trimmed}\n`);
+            }
+        };
+
+        ff.stderr?.on('data', (d: Buffer) => onLine('ffmpeg-dv', d));
+        dv.stderr?.on('data', (d: Buffer) => onLine('dovi_tool', d));
 
         ff.stdout?.pipe(dv.stdin!);
 
-        ff.on('error', reject);
-        dv.on('error', reject);
+        ff.on('error', (err) => reject(err));
+        dv.on('error', (err) => reject(err));
 
         dv.on('close', (code) => {
             if (code === 0) resolve();
-            else reject(new Error(`dovi_tool remove failed (${code}): ${errText.slice(-4096)}`));
+            else reject(new Error(`dovi_tool remove failed (${code}): ${errText.trim()}`));
         });
     });
 }
@@ -302,7 +323,15 @@ async function processMkv(
     }
 
     // 4. Losslessly remove DV Profile 7 if present on the selected video stream
+    const hasDoviTool = await isBinaryAvailable('dovi_tool');
     const needsDvStrip = hasDolbyVisionProfile7(videoStream);
+
+    if (needsDvStrip && !hasDoviTool) {
+        console.warn(
+            '[WARN] Profile 7 detected, but dovi_tool was not found in PATH (ENOENT). Falling back to ffmpeg filter_units (side-data header may remain).',
+        );
+    }
+
     const cleanHevcPath = path.join(dir, `${base}.dv7stripped.tmp.hevc`);
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
     const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
@@ -388,7 +417,7 @@ async function processMkv(
     console.log(`Done! Updated file: ${inputPath}`);
 }
 
-console.log('Version 1.3.0');
+console.log('Version 1.3.1');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
