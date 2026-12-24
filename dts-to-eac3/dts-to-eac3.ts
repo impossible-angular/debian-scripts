@@ -19,6 +19,7 @@ interface FfprobeStream {
     codec_type: string;
     codec_name?: string;
     r_frame_rate?: string;
+    avg_frame_rate?: string;
     channels?: number;
     disposition?: { attached_pic?: number };
     tags?: { language?: string; title?: string };
@@ -80,7 +81,7 @@ async function probeAllStreams(inputPath: string): Promise<FfprobeStream[]> {
         '-v', 'error',
         ...PROBE_ARGS,
         '-show_entries',
-        'stream=index,codec_type,codec_name,r_frame_rate,channels:stream_disposition=attached_pic:stream_tags=language,title:stream_side_data=side_data_type,dv_profile',
+        'stream=index,codec_type,codec_name,r_frame_rate,avg_frame_rate,channels:stream_disposition=attached_pic:stream_tags=language,title:stream_side_data=side_data_type,dv_profile',
         '-of', 'json',
         inputPath,
     ]);
@@ -93,10 +94,21 @@ function hasDolbyVisionProfile7(stream: FfprobeStream): boolean {
     );
 }
 
-function resolveFrameRate(stream: FfprobeStream): string {
-    const rate = stream.r_frame_rate?.trim();
-    if (!rate || rate === '0/0') return '24000/1001';
-    return rate;
+function parseFrameRateParts(stream: FfprobeStream): { num: number; den: number; raw: string } {
+    for (const candidate of [stream.r_frame_rate, stream.avg_frame_rate]) {
+        const trimmed = candidate?.trim();
+        if (!trimmed || trimmed === '0/0') continue;
+        const parts = trimmed.split('/').map((n) => Number.parseInt(n.trim(), 10));
+        if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) {
+            return { num: parts[0], den: parts[1], raw: `${parts[0]}/${parts[1]}` };
+        }
+        const numeric = Number.parseFloat(trimmed);
+        if (Number.isFinite(numeric) && numeric > 0) {
+            const den = 1000;
+            return { num: Math.round(numeric * den), den, raw: trimmed };
+        }
+    }
+    return { num: 24000, den: 1001, raw: '24000/1001' };
 }
 
 function parseIndexSelection(spec: string | undefined, label: string): Set<number> | null {
@@ -266,19 +278,49 @@ async function extractAndConvertAudioTracks(
 
 async function muxHevcToMkv(
     hevcPath: string,
-    fps: string,
+    fps: { num: number; den: number; raw: string },
     outMkvPath: string,
 ): Promise<void> {
-    const args = [
-        '-y', '-nostdin', '-loglevel', 'warning', '-stats',
-        '-fflags', '+genpts',
-        '-r', fps,
-        '-i', hevcPath,
-        '-c:v', 'copy',
-        outMkvPath,
-    ];
-    console.log(`[DV MUX] ${formatCommandForShell('ffmpeg', args)}`);
-    await runStreaming('ffmpeg', args, 'dv-mux');
+    const tsExpr = `N*1000000*${fps.den}/${fps.num}`;
+    const bsf = `setts=pts='if(eq(PTS,NOPTS),${tsExpr},PTS)':dts='if(eq(DTS,NOPTS),${tsExpr},DTS)'`;
+
+    const buildArgs = (bsfFilter?: string): string[] => {
+        const args = [
+            '-y', '-nostdin', '-loglevel', 'warning', '-stats',
+            '-f', 'hevc',
+            '-i', hevcPath,
+            '-c:v', 'copy',
+        ];
+        if (bsfFilter) {
+            args.push('-bsf:v', bsfFilter, '-video_track_timescale', '1000000');
+        }
+        args.push(outMkvPath);
+        return args;
+    };
+
+    const primaryArgs = buildArgs(bsf);
+    console.log(`[DV MUX] ${formatCommandForShell('ffmpeg', primaryArgs)}`);
+
+    try {
+        await runStreaming('ffmpeg', primaryArgs, 'dv-mux');
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const unsupportedExpr = msg.includes('setts') || msg.includes('Option not found') || msg.includes('Invalid argument');
+        if (!unsupportedExpr) throw err;
+
+        const fallbackArgs = [
+            '-y', '-nostdin', '-loglevel', 'warning', '-stats',
+            '-r', fps.raw,
+            '-f', 'hevc',
+            '-i', hevcPath,
+            '-c:v', 'copy',
+            '-fflags', '+genpts',
+            outMkvPath,
+        ];
+        console.warn('[DV MUX] setts expression not supported by this ffmpeg build; retrying with -r/-fflags +genpts...');
+        console.log(`[DV MUX] ${formatCommandForShell('ffmpeg', fallbackArgs)}`);
+        await runStreaming('ffmpeg', fallbackArgs, 'dv-mux');
+    }
 }
 
 function parseCliArgs(argv: string[]): {
@@ -373,9 +415,10 @@ async function processMkv(
 
         // Stage 2: Optional DV Profile 7 strip + timestamped MKV wrap
         if (needsDvStrip) {
-            console.log(`[DV] Profile 7 detected on video stream ${videoStream.index}; stripping with dovi_tool...`);
+            const fps = parseFrameRateParts(videoStream);
+            console.log(`[DV] Profile 7 detected on video stream ${videoStream.index} (${fps.raw}); stripping with dovi_tool...`);
             await stripProfile7Lossless(inputPath, videoStream.index, cleanHevcPath);
-            await muxHevcToMkv(cleanHevcPath, resolveFrameRate(videoStream), cleanVideoMkvPath);
+            await muxHevcToMkv(cleanHevcPath, fps, cleanVideoMkvPath);
         }
 
         // Stage 3: Final mux (all inputs are containers with real timestamps)
@@ -439,7 +482,7 @@ async function processMkv(
     }
 }
 
-console.log('Version 1.4.1');
+console.log('Version 1.4.2');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
