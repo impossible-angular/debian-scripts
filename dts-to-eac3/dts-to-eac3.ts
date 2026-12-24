@@ -290,10 +290,11 @@ async function dtsToEac3(
         '-i', inputPath,
         '-map', '0:v',
         '-c:v', 'copy',
+        '-bsf:v "filter_units=remove_types=62-63"',
         '-sn',
         '-map_metadata', '0',
         '-map_chapters', '0',
-        '-metadata:s:a', 'title=',
+        '-metadata', 'title=',
     ];
 
     // Map only the selected global audio indices (e.g. 0:1, 0:2, 0:4)
