@@ -334,11 +334,6 @@ async function dtsToEac3(
         }
     });
 
-    // if (convertedAudioIndices.length === 0 && subtitleStreams.length === 0) {
-    //     console.log('No DTS/TrueHD audio or subtitle tracks to process. File left unchanged.');
-    //     return;
-    // }
-
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
     const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
 
