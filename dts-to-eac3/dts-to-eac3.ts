@@ -1,7 +1,6 @@
 // convert-dts-to-eac3.ts
 import { execFile, spawn } from 'node:child_process';
 import { access, mkdtemp, rename, rm, unlink } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
@@ -19,6 +18,7 @@ interface FfprobeStream {
     index: number;
     codec_type: string;
     codec_name?: string;
+    r_frame_rate?: string;
     channels?: number;
     disposition?: { attached_pic?: number };
     tags?: { language?: string; title?: string };
@@ -80,7 +80,7 @@ async function probeAllStreams(inputPath: string): Promise<FfprobeStream[]> {
         '-v', 'error',
         ...PROBE_ARGS,
         '-show_entries',
-        'stream=index,codec_type,codec_name,channels:stream_disposition=attached_pic:stream_tags=language,title:stream_side_data=side_data_type,dv_profile',
+        'stream=index,codec_type,codec_name,r_frame_rate,channels:stream_disposition=attached_pic:stream_tags=language,title:stream_side_data=side_data_type,dv_profile',
         '-of', 'json',
         inputPath,
     ]);
@@ -91,6 +91,12 @@ function hasDolbyVisionProfile7(stream: FfprobeStream): boolean {
     return (stream.side_data_list ?? []).some(
         (sd) => (sd.side_data_type ?? '').toLowerCase().includes('dovi') && sd.dv_profile === 7,
     );
+}
+
+function resolveFrameRate(stream: FfprobeStream): string {
+    const rate = stream.r_frame_rate?.trim();
+    if (!rate || rate === '0/0') return '24000/1001';
+    return rate;
 }
 
 function parseIndexSelection(spec: string | undefined, label: string): Set<number> | null {
@@ -227,7 +233,7 @@ async function extractAndConvertAudioTracks(
         const lang = sanitizeLang(stream.tags?.language);
         const channels = stream.channels ?? 6;
         const isEac3 = codec === 'eac3';
-        const outPath = path.join(workDir, `audio_${idx}_${stream.index}_${lang}.${isEac3 ? 'eac3' : 'ec3'}`);
+        const outPath = path.join(workDir, `audio_${idx}_${stream.index}_${lang}.mka`);
 
         const args = [
             '-y', '-nostdin', '-loglevel', 'warning',
@@ -337,14 +343,14 @@ async function processMkv(
         throw new Error('Dolby Vision Profile 7 detected, but dovi_tool is not installed in PATH.');
     }
 
-    // Use a temp dir inside the output directory so rename/atomic swap stays on the same filesystem
     const workDir = await mkdtemp(path.join(dir, `.${base}.work.`));
     const cleanHevcPath = path.join(workDir, 'video.dv7stripped.hevc');
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
     const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
+    let swapped = false;
 
     try {
-        // Stage 1: Extract & convert all selected audio streams to standalone files
+        // Stage 1: Extract & convert all selected audio streams into MKA containers
         const extractedAudio = await extractAndConvertAudioTracks(inputPath, mappedAudio, workDir);
 
         // Stage 2: Optional DV Profile 7 strip on video
@@ -360,36 +366,35 @@ async function processMkv(
         ];
 
         if (needsDvStrip) {
-            muxArgs.push('-i', cleanHevcPath);
+            const fps = resolveFrameRate(videoStream);
+            muxArgs.push('-fflags', '+genpts', '-r', fps, '-i', cleanHevcPath);
         } else {
-            muxArgs.push('-i', inputPath);
+            muxArgs.push('-fflags', '+genpts', '-i', inputPath);
         }
 
         for (const track of extractedAudio) {
-            muxArgs.push('-i', track.filePath);
+            muxArgs.push('-fflags', '+genpts', '-i', track.filePath);
         }
 
-        // Map video
         if (needsDvStrip) {
             muxArgs.push('-map', '0:v:0');
         } else {
             muxArgs.push('-map', `0:${videoStream.index}`);
         }
 
-        // Map every extracted audio stream in order
         extractedAudio.forEach((_, i) => {
             muxArgs.push('-map', `${i + 1}:a:0`);
         });
 
         muxArgs.push(
             '-c', 'copy',
+            '-avoid_negative_ts', 'make_zero',
             '-sn',
             '-map_metadata', '0',
             '-map_chapters', '0',
             '-metadata:s:v', 'title=',
         );
 
-        // Preserve original language and title tags on each muxed audio track
         extractedAudio.forEach((track, i) => {
             const lang = track.stream.tags?.language;
             const title = track.stream.tags?.title;
@@ -405,16 +410,19 @@ async function processMkv(
 
         await rename(inputPath, backupPath);
         await rename(tempOutput, inputPath);
+        swapped = true;
 
         console.log(`Done! Original backed up to: ${backupPath}`);
         console.log(`Done! Updated file: ${inputPath}`);
     } finally {
-        await unlink(tempOutput).catch(() => {});
+        if (!swapped) {
+            await unlink(tempOutput).catch(() => {});
+        }
         await rm(workDir, { recursive: true, force: true }).catch(() => {});
     }
 }
 
-console.log('Version 1.4.0');
+console.log('Version 1.4.1');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
