@@ -333,10 +333,10 @@ async function dtsToEac3(
         }
     });
 
-    if (convertedAudioIndices.length === 0 && subtitleStreams.length === 0) {
-        console.log('No DTS/TrueHD audio or subtitle tracks to process. File left unchanged.');
-        return;
-    }
+    // if (convertedAudioIndices.length === 0 && subtitleStreams.length === 0) {
+    //     console.log('No DTS/TrueHD audio or subtitle tracks to process. File left unchanged.');
+    //     return;
+    // }
 
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
     const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
@@ -354,7 +354,7 @@ async function dtsToEac3(
     console.log(`Done! Out ${tempOutput} overwrote original: ${inputPath}`);
 }
 
-console.log('Version 1.1.0');
+console.log('Version 1.1.3');
 const { target, audioSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
