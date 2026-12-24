@@ -480,7 +480,7 @@ async function processMkv(
     }
 }
 
-console.log('Version 1.4.3');
+console.log('Version 1.4.4');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
