@@ -1,11 +1,14 @@
 // convert-dts-to-eac3.ts
 import { execFile, spawn } from 'node:child_process';
-import { access, rename, unlink } from 'node:fs/promises';
+import { access, mkdtemp, rename, rm, unlink } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
+
+const PROBE_ARGS = ['-probesize', '50M', '-analyzeduration', '50M'];
 
 interface FfprobeSideData {
     side_data_type?: string;
@@ -13,7 +16,7 @@ interface FfprobeSideData {
 }
 
 interface FfprobeStream {
-    index: number; // Global stream index from ffprobe / ffmpeg -i
+    index: number;
     codec_type: string;
     codec_name?: string;
     channels?: number;
@@ -37,10 +40,7 @@ function formatCommandForShell(binary: string, args: string[]): string {
 
 function runStreaming(binary: string, args: string[], label = binary): Promise<void> {
     return new Promise((resolve, reject) => {
-        const child = spawn(binary, args, {
-            stdio: ['ignore', 'ignore', 'pipe'],
-        });
-
+        const child = spawn(binary, args, { stdio: ['ignore', 'ignore', 'pipe'] });
         if (!child.stderr) {
             reject(new Error(`${label} stderr stream was not available`));
             return;
@@ -69,11 +69,8 @@ function runStreaming(binary: string, args: string[], label = binary): Promise<v
         child.on('close', (code) => {
             rl.close();
             process.stdout.write('\n');
-            if (code === 0) {
-                resolve();
-            } else {
-                reject(new Error(`${label} exited with code ${code}\n${stderrTail.trim()}`));
-            }
+            if (code === 0) resolve();
+            else reject(new Error(`${label} exited with code ${code}\n${stderrTail.trim()}`));
         });
     });
 }
@@ -81,38 +78,31 @@ function runStreaming(binary: string, args: string[], label = binary): Promise<v
 async function probeAllStreams(inputPath: string): Promise<FfprobeStream[]> {
     const { stdout } = await execFileAsync('ffprobe', [
         '-v', 'error',
+        ...PROBE_ARGS,
         '-show_entries',
         'stream=index,codec_type,codec_name,channels:stream_disposition=attached_pic:stream_tags=language,title:stream_side_data=side_data_type,dv_profile',
         '-of', 'json',
         inputPath,
     ]);
-
-    const data = JSON.parse(stdout) as FfprobeOutput;
-    return data.streams ?? [];
+    return (JSON.parse(stdout) as FfprobeOutput).streams ?? [];
 }
 
 function hasDolbyVisionProfile7(stream: FfprobeStream): boolean {
-    const list = stream.side_data_list ?? [];
-    return list.some(
-        (sd) =>
-            (sd.side_data_type ?? '').toLowerCase().includes('dovi') &&
-            sd.dv_profile === 7,
+    return (stream.side_data_list ?? []).some(
+        (sd) => (sd.side_data_type ?? '').toLowerCase().includes('dovi') && sd.dv_profile === 7,
     );
 }
 
 function parseIndexSelection(spec: string | undefined, label: string): Set<number> | null {
-    if (spec === undefined) return null; // null = all
-
+    if (spec === undefined) return null;
     const trimmed = spec.trim();
-    if (trimmed === '') return new Set<number>(); // empty = none
+    if (trimmed === '') return new Set<number>();
 
     const selected = new Set<number>();
     for (const rawPart of trimmed.split(',')) {
         const part = rawPart.trim();
         if (!/^\d+$/.test(part)) {
-            throw new Error(
-                `Invalid ${label} index "${part}" in selector "${spec}". Expected comma-separated integers.`,
-            );
+            throw new Error(`Invalid ${label} index "${part}" in selector "${spec}".`);
         }
         selected.add(Number.parseInt(part, 10));
     }
@@ -122,22 +112,15 @@ function parseIndexSelection(spec: string | undefined, label: string): Set<numbe
 function getSubtitleExtension(codecName: string): string {
     switch (codecName.toLowerCase()) {
         case 'subrip':
-        case 'srt':
-            return '.srt';
-        case 'ass':
-            return '.ass';
-        case 'ssa':
-            return '.ssa';
-        case 'webvtt':
-            return '.vtt';
+        case 'srt': return '.srt';
+        case 'ass': return '.ass';
+        case 'ssa': return '.ssa';
+        case 'webvtt': return '.vtt';
         case 'hdmv_pgs_subtitle':
-        case 'pgs':
-            return '.sup';
+        case 'pgs': return '.sup';
         case 'dvd_subtitle':
-        case 'dvdsub':
-            return '.sub';
-        default:
-            return '.mks';
+        case 'dvdsub': return '.sub';
+        default: return '.mks';
     }
 }
 
@@ -153,33 +136,22 @@ async function extractSubtitles(
     base: string,
     selectedGlobalIndices: Set<number> | null,
 ): Promise<void> {
-    if (subtitleStreams.length === 0) {
-        console.log('No subtitle streams found to extract.');
-        return;
-    }
-
     for (const [subOrdinal, stream] of subtitleStreams.entries()) {
-        if (selectedGlobalIndices !== null && !selectedGlobalIndices.has(stream.index)) {
-            continue;
-        }
+        if (selectedGlobalIndices !== null && !selectedGlobalIndices.has(stream.index)) continue;
 
         const codec = (stream.codec_name ?? 'unknown').toLowerCase();
         const lang = sanitizeLang(stream.tags?.language);
-        const ext = getSubtitleExtension(codec);
-        const outPath = path.join(dir, `${base}.${stream.index}.${lang}${ext}`);
+        const outPath = path.join(dir, `${base}.${stream.index}.${lang}${getSubtitleExtension(codec)}`);
 
-        const args = [
+        console.log(`[SUB EXTRACT] #${subOrdinal} (stream ${stream.index}, ${codec}, ${lang}) -> ${path.basename(outPath)}`);
+        await runStreaming('ffmpeg', [
             '-y', '-nostdin', '-loglevel', 'warning',
+            ...PROBE_ARGS,
             '-i', inputPath,
             '-map', `0:${stream.index}`,
             '-c', 'copy',
             outPath,
-        ];
-
-        console.log(
-            `[SUB EXTRACT] #${subOrdinal} (stream ${stream.index}, ${codec}, ${lang}) -> ${path.basename(outPath)}`,
-        );
-        await runStreaming('ffmpeg', args, 'ffmpeg');
+        ]);
     }
 }
 
@@ -188,8 +160,7 @@ async function isBinaryAvailable(binary: string): Promise<boolean> {
         await execFileAsync(binary, ['--version']);
         return true;
     } catch (err: unknown) {
-        const code = (err as NodeJS.ErrnoException | undefined)?.code;
-        return code !== 'ENOENT';
+        return (err as NodeJS.ErrnoException | undefined)?.code !== 'ENOENT';
     }
 }
 
@@ -200,6 +171,7 @@ async function stripProfile7Lossless(
 ): Promise<void> {
     const ffArgs = [
         '-v', 'error',
+        ...PROBE_ARGS,
         '-i', inputPath,
         '-map', `0:${videoStreamIndex}`,
         '-c:v', 'copy',
@@ -209,9 +181,7 @@ async function stripProfile7Lossless(
     ];
     const dvArgs = ['remove', '-i', '-', '-o', cleanHevcPath];
 
-    console.log(
-        `[DV PIPELINE] ${formatCommandForShell('ffmpeg', ffArgs)} | ${formatCommandForShell('dovi_tool', dvArgs)}`,
-    );
+    console.log(`[DV PIPELINE] ${formatCommandForShell('ffmpeg', ffArgs)} | ${formatCommandForShell('dovi_tool', dvArgs)}`);
 
     await new Promise<void>((resolve, reject) => {
         const ff = spawn('ffmpeg', ffArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -223,24 +193,69 @@ async function stripProfile7Lossless(
             errText = `${errText}${text}`.slice(-8192);
             for (const rawLine of text.split(/\r?\n/)) {
                 const trimmed = rawLine.trim();
-                if (!trimmed) continue;
-                process.stdout.write(`\r\x1b[K[${prefix}] ${trimmed}\n`);
+                if (trimmed) process.stdout.write(`\r\x1b[K[${prefix}] ${trimmed}\n`);
             }
         };
 
         ff.stderr?.on('data', (d: Buffer) => onLine('ffmpeg-dv', d));
         dv.stderr?.on('data', (d: Buffer) => onLine('dovi_tool', d));
-
         ff.stdout?.pipe(dv.stdin!);
 
-        ff.on('error', (err) => reject(err));
-        dv.on('error', (err) => reject(err));
-
+        ff.on('error', reject);
+        dv.on('error', reject);
         dv.on('close', (code) => {
             if (code === 0) resolve();
             else reject(new Error(`dovi_tool remove failed (${code}): ${errText.trim()}`));
         });
     });
+}
+
+interface ExtractedAudioTrack {
+    stream: FfprobeStream;
+    filePath: string;
+}
+
+async function extractAndConvertAudioTracks(
+    inputPath: string,
+    audioStreams: FfprobeStream[],
+    workDir: string,
+): Promise<ExtractedAudioTrack[]> {
+    const results: ExtractedAudioTrack[] = [];
+
+    for (const [idx, stream] of audioStreams.entries()) {
+        const codec = (stream.codec_name ?? '').toLowerCase();
+        const lang = sanitizeLang(stream.tags?.language);
+        const channels = stream.channels ?? 6;
+        const isEac3 = codec === 'eac3';
+        const outPath = path.join(workDir, `audio_${idx}_${stream.index}_${lang}.${isEac3 ? 'eac3' : 'ec3'}`);
+
+        const args = [
+            '-y', '-nostdin', '-loglevel', 'warning',
+            ...PROBE_ARGS,
+            '-i', inputPath,
+            '-map', `0:${stream.index}`,
+            '-vn', '-sn', '-dn',
+        ];
+
+        if (isEac3) {
+            console.log(`[AUDIO EXTRACT/COPY] stream ${stream.index} (${lang}, eac3)`);
+            args.push('-c:a', 'copy', outPath);
+        } else {
+            const needsDownmix = codec === 'truehd' && channels >= 8;
+            const bitrate = channels >= 6 ? '640k' : '384k';
+            console.log(
+                `[AUDIO EXTRACT/CONVERT] stream ${stream.index} (${lang}, ${codec}, ${channels}ch) -> eac3 @ ${bitrate}${needsDownmix ? ' (downmix 5.1)' : ''}`,
+            );
+            args.push('-c:a', 'eac3', '-b:a', bitrate);
+            if (needsDownmix) args.push('-ac', '6');
+            args.push(outPath);
+        }
+
+        await runStreaming('ffmpeg', args, `audio#${idx}`);
+        results.push({ stream, filePath: outPath });
+    }
+
+    return results;
 }
 
 function parseCliArgs(argv: string[]): {
@@ -282,7 +297,6 @@ async function processMkv(
     subtitleSpec?: string,
 ): Promise<void> {
     await access(inputPath);
-
     if (path.extname(inputPath).toLowerCase() !== '.mkv') {
         throw new Error(`Expected an .mkv file, got: ${inputPath}`);
     }
@@ -300,124 +314,107 @@ async function processMkv(
     const dir = path.dirname(inputPath);
     const base = path.basename(inputPath, path.extname(inputPath));
 
-    // 1. Extract selected (or all) subtitle streams
     await extractSubtitles(inputPath, subtitleStreams, dir, base, selectedSubtitles);
 
-    // 2. Resolve video stream from unified selection (e.g. "0,2,3" -> video 0, audio 2,3)
     const mappedVideo = selectedStreams === null
         ? videoStreams.slice(0, 1)
         : videoStreams.filter((s) => selectedStreams.has(s.index));
-
     if (mappedVideo.length === 0) {
         throw new Error('No non-cover video stream matched the requested stream selection.');
     }
     const videoStream = mappedVideo[0];
 
-    // 3. Resolve audio streams from unified selection
     const mappedAudio = selectedStreams === null
         ? audioStreams
         : audioStreams.filter((s) => selectedStreams.has(s.index));
-
     if (mappedAudio.length === 0) {
         throw new Error('No audio streams matched the requested stream selection.');
     }
 
-    // 4. Losslessly remove DV Profile 7 if present on the selected video stream
     const hasDoviTool = await isBinaryAvailable('dovi_tool');
     const needsDvStrip = hasDolbyVisionProfile7(videoStream);
-
     if (needsDvStrip && !hasDoviTool) {
-        console.warn(
-            '[WARN] Profile 7 detected, but dovi_tool was not found in PATH (ENOENT). Falling back to ffmpeg filter_units (side-data header may remain).',
-        );
+        throw new Error('Dolby Vision Profile 7 detected, but dovi_tool is not installed in PATH.');
     }
 
-    const cleanHevcPath = path.join(dir, `${base}.dv7stripped.tmp.hevc`);
+    // Use a temp dir inside the output directory so rename/atomic swap stays on the same filesystem
+    const workDir = await mkdtemp(path.join(dir, `.${base}.work.`));
+    const cleanHevcPath = path.join(workDir, 'video.dv7stripped.hevc');
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
     const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
 
-    const ffmpegArgs: string[] = [
-        '-y',
-        '-nostdin',
-        '-loglevel', 'warning',
-        '-stats',
-    ];
-
-    if (needsDvStrip) {
-        console.log(`[DV] Profile 7 detected on video stream ${videoStream.index}; stripping losslessly with dovi_tool...`);
-        await stripProfile7Lossless(inputPath, videoStream.index, cleanHevcPath);
-
-        ffmpegArgs.push(
-            '-i', cleanHevcPath,
-            '-i', inputPath,
-            '-map', '0:v',
-            '-c:v', 'copy',
-        );
-    } else {
-        ffmpegArgs.push(
-            '-i', inputPath,
-            '-map', `0:${videoStream.index}`,
-            '-c:v', 'copy',
-        );
-    }
-
-    const audioInputIndex = needsDvStrip ? 1 : 0;
-
-    ffmpegArgs.push(
-        '-sn',
-        '-map_metadata', String(audioInputIndex),
-        '-map_chapters', String(audioInputIndex),
-        '-metadata:s:v', 'title=',
-        '-metadata:s:a', 'title=',
-    );
-
-    for (const stream of mappedAudio) {
-        ffmpegArgs.push('-map', `${audioInputIndex}:${stream.index}`);
-    }
-
-    mappedAudio.forEach((stream, outAudioIdx) => {
-        const codec = (stream.codec_name ?? '').toLowerCase();
-        if (codec === 'eac3') {
-            console.log(`[COPY]    outAudio #${outAudioIdx} (stream ${stream.index}, eac3)`);
-            ffmpegArgs.push(`-c:a:${outAudioIdx}`, 'copy');
-        } else {
-            const channels = stream.channels ?? 6;
-            const needsDownmix = codec === 'truehd' && channels >= 8;
-            const bitrate = channels >= 6 ? '640k' : '384k';
-            console.log(
-                `[CONVERT] outAudio #${outAudioIdx} (stream ${stream.index}, ${codec}, ${channels}ch) -> eac3 @ ${bitrate}${needsDownmix ? ' (downmix 5.1)' : ''}`,
-            );
-            ffmpegArgs.push(
-                `-c:a:${outAudioIdx}`, 'eac3',
-                `-b:a:${outAudioIdx}`, bitrate,
-            );
-            if (needsDownmix) {
-                ffmpegArgs.push(`-ac:a:${outAudioIdx}`, '6');
-            }
-        }
-    });
-
-    ffmpegArgs.push(tempOutput);
-
-    console.log(`\nRunning ffmpeg -> ${tempOutput}`);
-    console.log(formatCommandForShell('ffmpeg', ffmpegArgs));
-
     try {
-        await runStreaming('ffmpeg', ffmpegArgs, 'ffmpeg');
-    } finally {
+        // Stage 1: Extract & convert all selected audio streams to standalone files
+        const extractedAudio = await extractAndConvertAudioTracks(inputPath, mappedAudio, workDir);
+
+        // Stage 2: Optional DV Profile 7 strip on video
         if (needsDvStrip) {
-            await unlink(cleanHevcPath).catch(() => {});
+            console.log(`[DV] Profile 7 detected on video stream ${videoStream.index}; stripping with dovi_tool...`);
+            await stripProfile7Lossless(inputPath, videoStream.index, cleanHevcPath);
         }
+
+        // Stage 3: Mux video + all extracted audio streams into a single MKV
+        const muxArgs: string[] = [
+            '-y', '-nostdin', '-loglevel', 'warning', '-stats',
+            ...PROBE_ARGS,
+        ];
+
+        if (needsDvStrip) {
+            muxArgs.push('-i', cleanHevcPath);
+        } else {
+            muxArgs.push('-i', inputPath);
+        }
+
+        for (const track of extractedAudio) {
+            muxArgs.push('-i', track.filePath);
+        }
+
+        // Map video
+        if (needsDvStrip) {
+            muxArgs.push('-map', '0:v:0');
+        } else {
+            muxArgs.push('-map', `0:${videoStream.index}`);
+        }
+
+        // Map every extracted audio stream in order
+        extractedAudio.forEach((_, i) => {
+            muxArgs.push('-map', `${i + 1}:a:0`);
+        });
+
+        muxArgs.push(
+            '-c', 'copy',
+            '-sn',
+            '-map_metadata', '0',
+            '-map_chapters', '0',
+            '-metadata:s:v', 'title=',
+        );
+
+        // Preserve original language and title tags on each muxed audio track
+        extractedAudio.forEach((track, i) => {
+            const lang = track.stream.tags?.language;
+            const title = track.stream.tags?.title;
+            if (lang) muxArgs.push(`-metadata:s:a:${i}`, `language=${lang}`);
+            if (title) muxArgs.push(`-metadata:s:a:${i}`, `title=${title}`);
+        });
+
+        muxArgs.push(tempOutput);
+
+        console.log(`\n[MUX] -> ${tempOutput}`);
+        console.log(formatCommandForShell('ffmpeg', muxArgs));
+        await runStreaming('ffmpeg', muxArgs, 'mux');
+
+        await rename(inputPath, backupPath);
+        await rename(tempOutput, inputPath);
+
+        console.log(`Done! Original backed up to: ${backupPath}`);
+        console.log(`Done! Updated file: ${inputPath}`);
+    } finally {
+        await unlink(tempOutput).catch(() => {});
+        await rm(workDir, { recursive: true, force: true }).catch(() => {});
     }
-
-    await rename(inputPath, backupPath);
-    await rename(tempOutput, inputPath);
-
-    console.log(`Done! Original backed up to: ${backupPath}`);
-    console.log(`Done! Updated file: ${inputPath}`);
 }
 
-console.log('Version 1.3.1');
+console.log('Version 1.4.0');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
