@@ -457,9 +457,7 @@ async function processMkv(
 
         extractedAudio.forEach((track, i) => {
             const lang = track.stream.tags?.language;
-            const title = track.stream.tags?.title;
             if (lang) muxArgs.push(`-metadata:s:a:${i}`, `language=${lang}`);
-            if (title) muxArgs.push(`-metadata:s:a:${i}`, `title=${title}`);
         });
 
         muxArgs.push(tempOutput);
@@ -482,7 +480,7 @@ async function processMkv(
     }
 }
 
-console.log('Version 1.4.2');
+console.log('Version 1.4.3');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
