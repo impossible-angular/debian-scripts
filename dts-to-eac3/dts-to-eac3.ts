@@ -294,7 +294,8 @@ async function dtsToEac3(
         '-sn',
         '-map_metadata', '0',
         '-map_chapters', '0',
-        '-metadata', 'title=',
+        '-metadata:s:v', 'title=',
+        '-metadata:s:a', 'title=',
     ];
 
     // Map only the selected global audio indices (e.g. 0:1, 0:2, 0:4)
@@ -354,7 +355,7 @@ async function dtsToEac3(
     console.log(`Done! Out ${tempOutput} overwrote original: ${inputPath}`);
 }
 
-console.log('Version 1.1.3');
+console.log('Version 1.2.0');
 const { target, audioSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
