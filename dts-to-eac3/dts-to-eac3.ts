@@ -264,6 +264,23 @@ async function extractAndConvertAudioTracks(
     return results;
 }
 
+async function muxHevcToMkv(
+    hevcPath: string,
+    fps: string,
+    outMkvPath: string,
+): Promise<void> {
+    const args = [
+        '-y', '-nostdin', '-loglevel', 'warning', '-stats',
+        '-fflags', '+genpts',
+        '-r', fps,
+        '-i', hevcPath,
+        '-c:v', 'copy',
+        outMkvPath,
+    ];
+    console.log(`[DV MUX] ${formatCommandForShell('ffmpeg', args)}`);
+    await runStreaming('ffmpeg', args, 'dv-mux');
+}
+
 function parseCliArgs(argv: string[]): {
     target?: string;
     streamsSpec?: string;
@@ -345,6 +362,7 @@ async function processMkv(
 
     const workDir = await mkdtemp(path.join(dir, `.${base}.work.`));
     const cleanHevcPath = path.join(workDir, 'video.dv7stripped.hevc');
+    const cleanVideoMkvPath = path.join(workDir, 'video.dv7stripped.mkv');
     const tempOutput = path.join(dir, `${base}.eac3.tmp.mkv`);
     const backupPath = path.join(dir, `${base}.dts.bak.mkv`);
     let swapped = false;
@@ -353,27 +371,27 @@ async function processMkv(
         // Stage 1: Extract & convert all selected audio streams into MKA containers
         const extractedAudio = await extractAndConvertAudioTracks(inputPath, mappedAudio, workDir);
 
-        // Stage 2: Optional DV Profile 7 strip on video
+        // Stage 2: Optional DV Profile 7 strip + timestamped MKV wrap
         if (needsDvStrip) {
             console.log(`[DV] Profile 7 detected on video stream ${videoStream.index}; stripping with dovi_tool...`);
             await stripProfile7Lossless(inputPath, videoStream.index, cleanHevcPath);
+            await muxHevcToMkv(cleanHevcPath, resolveFrameRate(videoStream), cleanVideoMkvPath);
         }
 
-        // Stage 3: Mux video + all extracted audio streams into a single MKV
+        // Stage 3: Final mux (all inputs are containers with real timestamps)
         const muxArgs: string[] = [
             '-y', '-nostdin', '-loglevel', 'warning', '-stats',
             ...PROBE_ARGS,
         ];
 
         if (needsDvStrip) {
-            const fps = resolveFrameRate(videoStream);
-            muxArgs.push('-fflags', '+genpts', '-r', fps, '-i', cleanHevcPath);
+            muxArgs.push('-i', cleanVideoMkvPath);
         } else {
-            muxArgs.push('-fflags', '+genpts', '-i', inputPath);
+            muxArgs.push('-i', inputPath);
         }
 
         for (const track of extractedAudio) {
-            muxArgs.push('-fflags', '+genpts', '-i', track.filePath);
+            muxArgs.push('-i', track.filePath);
         }
 
         if (needsDvStrip) {
@@ -388,7 +406,6 @@ async function processMkv(
 
         muxArgs.push(
             '-c', 'copy',
-            '-avoid_negative_ts', 'make_zero',
             '-sn',
             '-map_metadata', '0',
             '-map_chapters', '0',
