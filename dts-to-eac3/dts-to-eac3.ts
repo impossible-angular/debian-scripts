@@ -288,7 +288,7 @@ async function dtsToEac3(
         '-loglevel', 'warning',
         '-stats',
         '-i', inputPath,
-        '-map', '0:V',
+        '-map', '0:0',
         '-c:v', 'copy',
         '-bsf:v', 'filter_units=remove_types=62-63',
         '-sn',
@@ -355,7 +355,7 @@ async function dtsToEac3(
     console.log(`Done! Out ${tempOutput} overwrote original: ${inputPath}`);
 }
 
-console.log('Version 1.2.0');
+console.log('Version 1.2.1');
 const { target, audioSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
