@@ -244,7 +244,7 @@ async function extractAndConvertAudioTracks(
         const codec = (stream.codec_name ?? '').toLowerCase();
         const lang = sanitizeLang(stream.tags?.language);
         const channels = stream.channels ?? 6;
-        const isEac3 = codec === 'eac3';
+        const isCopyCodec = codec === 'eac3' || codec === 'ac3';
         const outPath = path.join(workDir, `audio_${idx}_${stream.index}_${lang}.mka`);
 
         const args = [
@@ -255,7 +255,7 @@ async function extractAndConvertAudioTracks(
             '-vn', '-sn', '-dn',
         ];
 
-        if (isEac3) {
+        if (isCopyCodec) {
             console.log(`[AUDIO EXTRACT/COPY] stream ${stream.index} (${lang}, eac3)`);
             args.push('-c:a', 'copy', outPath);
         } else {
@@ -481,7 +481,7 @@ async function processMkv(
     }
 }
 
-console.log('Version 1.4.5');
+console.log('Version 1.4.6');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
