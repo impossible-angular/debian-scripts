@@ -256,7 +256,7 @@ async function extractAndConvertAudioTracks(
         ];
 
         if (isCopyCodec) {
-            console.log(`[AUDIO EXTRACT/COPY] stream ${stream.index} (${lang}, eac3)`);
+            console.log(`[AUDIO EXTRACT/COPY] stream ${stream.index} (${lang}, ${codec})`);
             args.push('-c:a', 'copy', outPath);
         } else {
             const needsDownmix = codec === 'truehd' && channels >= 8;
