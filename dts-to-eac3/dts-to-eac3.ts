@@ -91,7 +91,7 @@ async function probeAllStreams(inputPath: string): Promise<FfprobeStream[]> {
 function hasDolbyVisionProfile7(stream: FfprobeStream): boolean {
     return (stream.side_data_list ?? []).some(
         (sd) => (sd.side_data_type ?? '').toLowerCase().includes('dovi')
-            && (sd.dv_profile === 7 || sd.dv_profile === 8),
+            && (sd.dv_profile === 7),
     );
 }
 
@@ -482,7 +482,7 @@ async function processMkv(
     }
 }
 
-console.log('Version 1.4.7');
+console.log('Version 1.4.8');
 const { target, streamsSpec, subtitleSpec } = parseCliArgs(process.argv.slice(2));
 
 if (!target) {
