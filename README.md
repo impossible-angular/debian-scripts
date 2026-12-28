@@ -1,6 +1,6 @@
 # Scripts to Install Apps on Debian
 
-## This project is currently under active development
+## This project is currently under active development, moving to debian-uplift
 
 ## Install
 
